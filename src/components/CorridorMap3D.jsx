@@ -36,16 +36,17 @@ import {
 import { CartoonSceneStyler } from '../utils/toonStyle';
 import { AsphaltRoad3D, DioramaScenery3D } from './DioramaScenery3D';
 import { GlobalTrafficSimulation } from './VehicleCharacters3D';
+import { TrafficSignals3D } from './TrafficSignals3D';
 import CartoonInspectorPanel from './CartoonInspectorPanel';
 import ScenarioStrip from './ScenarioStrip';
 
 const CAMERA_PRESETS = [
-  { id: 'overview', label: 'Semua', pos: [-1.0, 29.0, 38.0], target: [2.5, 1.0, 1.5] },
-  { id: 'gadog', label: 'Gadog', pos: [-11.0, 8.2, 16.0], target: [-12.2, 0.3, 4.4] },
-  { id: 'cikopo', label: 'Cikopo', pos: [-4.5, 9.5, 17.5], target: [-4.5, 0.6, 8.2] },
-  { id: 'cisarua', label: 'Ps. Cisarua', pos: [9.5, 8.2, 12.5], target: [9.5, 1.5, 3.0] },
-  { id: 'safari', label: 'Safari', pos: [15.5, 9.5, 19.5], target: [15.4, 2.4, 8.8] },
-  { id: 'sentul', label: 'Pelangi', pos: [-5.5, 10.5, 8.5], target: [-6.5, 0.9, -3.5] },
+  { id: 'overview', label: 'Semua', pos: [11.0, 72.0, 82.0], target: [12.0, 1.5, 2.5] },
+  { id: 'gadog', label: 'Gadog', pos: [-25.0, 14.5, 22.0], target: [-28.0, 0.4, 2.0] },
+  { id: 'cikopo', label: 'Cikopo', pos: [-5.0, 16.5, 36.0], target: [-4.0, 0.7, 17.5] },
+  { id: 'cisarua', label: 'Ps. Cisarua', pos: [24.0, 14.5, 19.0], target: [24.0, 1.6, 1.5] },
+  { id: 'safari', label: 'Safari', pos: [38.0, 18.0, 41.0], target: [37.5, 2.6, 22.0] },
+  { id: 'sentul', label: 'Pelangi', pos: [-13.0, 18.0, 4.0], target: [-13.0, 1.0, -14.5] },
 ];
 
 const SPEED_MS_MAP = {
@@ -126,12 +127,12 @@ function GadogOneWayGate({ oneWay }) {
         ? '#ef4444'
         : '#f59e0b';
 
-  const gadogGroundY = getTerrainHeight(-12.5, 4.6);
+  const gadogGroundY = getTerrainHeight(-28.0, 2.0);
 
   return (
-    <group position={[-12.5, gadogGroundY, 4.6]}>
+    <group position={[-28.0, gadogGroundY, 2.0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
-        <ringGeometry args={[1.45, 1.72, 36]} />
+        <ringGeometry args={[2.45, 2.8, 36]} />
         <meshBasicMaterial color={gateColor} side={THREE.DoubleSide} transparent opacity={0.9} />
       </mesh>
       <group ref={gateRef}>
@@ -163,8 +164,8 @@ function CartoonCallouts3D({
     {
       id: 'gadog',
       presets: ['overview', 'gadog'],
-      anchor: [-12.5, getTerrainHeight(-12.5, 4.6) + 0.15, 4.6],
-      cardPos: [-12.5, getTerrainHeight(-12.5, 4.6) + 2.3, 4.6],
+      anchor: [-28.0, getTerrainHeight(-28.0, 2.0) + 0.16, 2.0],
+      cardPos: [-29.5, getTerrainHeight(-28.0, 2.0) + 4.0, -6.0],
       title: 'SIMPANG GADOG',
       desc: `${gadogSeg.vehicleCountPerMin}/mnt (${gadogSeg.density_level}) • Exit 47.`,
       icon: 'camera',
@@ -173,8 +174,8 @@ function CartoonCallouts3D({
     {
       id: 'sentul',
       presets: ['overview', 'sentul'],
-      anchor: [-5.2, getTerrainHeight(-5.2, -2.5) + 0.15, -2.5],
-      cardPos: [-5.2, getTerrainHeight(-5.2, -2.5) + 2.1, -2.5],
+      anchor: [-12.0, getTerrainHeight(-12.0, -13.5) + 0.16, -13.5],
+      cardPos: [-11.5, getTerrainHeight(-12.0, -13.5) + 3.8, -20.0],
       title: 'BYPASS PELANGI',
       desc: 'Sentul → Megamendung.',
       icon: 'nav',
@@ -183,8 +184,8 @@ function CartoonCallouts3D({
     {
       id: 'cikopo',
       presets: ['overview', 'cikopo'],
-      anchor: [-2.2, getTerrainHeight(-2.2, 9.2) + 0.15, 9.2],
-      cardPos: [-2.2, getTerrainHeight(-2.2, 9.2) + 2.1, 9.2],
+      anchor: [-4.0, getTerrainHeight(-4.0, 20.0) + 0.16, 20.0],
+      cardPos: [-6.5, getTerrainHeight(-4.0, 20.0) + 3.6, 15.0],
       title: 'BYPASS CIKOPO',
       desc: 'Cikopo Sel. → Alt Cisarua.',
       icon: 'nav',
@@ -193,8 +194,8 @@ function CartoonCallouts3D({
     {
       id: 'hankam-pasar',
       presets: ['overview', 'cisarua'],
-      anchor: [7.6, getTerrainHeight(7.6, 2.2) + 0.15, 2.2],
-      cardPos: [7.6, getTerrainHeight(7.6, 2.2) + 2.2, 2.2],
+      anchor: [26.5, getTerrainHeight(26.5, 0.0) + 0.16, 0.0],
+      cardPos: [25.0, getTerrainHeight(26.5, 0.0) + 4.2, -7.5],
       title: 'PASAR CISARUA',
       desc: `Arus ${pasarSeg.vehicleCountPerMin}/mnt (${pasarSeg.density_level}).`,
       icon: 'alert',
@@ -203,8 +204,8 @@ function CartoonCallouts3D({
     {
       id: 'safari',
       presets: ['overview', 'safari'],
-      anchor: [15.4, getTerrainHeight(15.4, 9.6) + 0.15, 9.6],
-      cardPos: [14.2, getTerrainHeight(15.4, 9.6) + 2.15, 9.0],
+      anchor: [37.0, getTerrainHeight(37.0, 19.0) + 0.16, 19.0],
+      cardPos: [44.5, getTerrainHeight(37.0, 19.0) + 3.8, 15.5],
       title: 'JL. TAMAN SAFARI',
       desc: 'RS Paru → HeHa & Safari.',
       icon: 'tree',
@@ -331,7 +332,8 @@ export default function CorridorMap3D({
   const [simSpeed, setSimSpeed] = useState(2);
   const [altRouteMode, setAltRouteMode] = useState('none');
   const [simStage, setSimStage] = useState('auto');
-  const [telemetry, setTelemetry] = useState({ cruising: 10, queuing: 4, parked: 2, bypassing: 2 });
+  const [telemetry, setTelemetry] = useState({ cruising: 28, queuing: 10, parked: 6, bypassing: 8 });
+  const [signalsState, setSignalsState] = useState([]);
   const [activePreset, setActivePreset] = useState(CAMERA_PRESETS[0]);
   const controlsRef = useRef();
 
@@ -424,24 +426,24 @@ export default function CorridorMap3D({
             }}
           >
             <color attach="background" args={[weather.fog_warning ? '#ede4d3' : '#f6eddd']} />
-            {weather.fog_warning && <fogExp2 attach="fog" args={['#ede4d3', 0.018]} />}
+            {weather.fog_warning && <fogExp2 attach="fog" args={['#ede4d3', 0.008]} />}
 
             {/* Pencahayaan flat-stepped untuk gaya kartun Toon */}
             <ambientLight intensity={0.95} color="#fffaf0" />
             <hemisphereLight args={['#ffffff', '#e6dac4', 0.55]} />
             <directionalLight
-              position={[20, 34, 20]}
+              position={[28, 56, 26]}
               intensity={1.15}
               color="#fff6e6"
               castShadow
               shadow-mapSize-width={1024}
               shadow-mapSize-height={1024}
               shadow-camera-near={2}
-              shadow-camera-far={96}
-              shadow-camera-left={-42}
-              shadow-camera-right={42}
-              shadow-camera-top={36}
-              shadow-camera-bottom={-36}
+              shadow-camera-far={180}
+              shadow-camera-left={-70}
+              shadow-camera-right={85}
+              shadow-camera-top={60}
+              shadow-camera-bottom={-55}
               shadow-bias={-0.0006}
             />
 
@@ -479,6 +481,12 @@ export default function CorridorMap3D({
               onSelectVehicle={(v) => setSelectedVehicle(v)}
               simStage={simStage}
               onTelemetryUpdate={setTelemetry}
+            />
+
+            <TrafficSignals3D
+              simStage={simStage}
+              isMacet={simStage === 'cause_jam' || snapshotsByCorridor[1]?.density_level === 'Macet'}
+              onSignalsUpdate={setSignalsState}
             />
 
             <GadogOneWayGate oneWay={oneWay} />
@@ -521,7 +529,7 @@ export default function CorridorMap3D({
               enablePan
               enableZoom
               minDistance={5.5}
-              maxDistance={68}
+              maxDistance={140}
               maxPolarAngle={Math.PI / 2.25}
             />
           </Canvas>
@@ -544,6 +552,32 @@ export default function CorridorMap3D({
                 Parkir <span className="font-mono-num">{telemetry.parked}</span>
               </span>
             </div>
+
+            {signalsState.length > 0 && (
+              <div
+                className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-[#d6c9b2] bg-[#fffcf7]/94 px-2.5 py-1.5 text-[10px] font-bold text-[#1d2432] shadow-xs backdrop-blur-md"
+                title="Status lampu lalu lintas (APILL) fase utama"
+              >
+                <span className="text-[9px] uppercase tracking-wider text-slate-500">APILL</span>
+                <div className="flex items-center gap-1.5">
+                  {signalsState.map((sig) => (
+                    <span key={sig.id} className="inline-flex items-center gap-1 font-mono-num">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          sig.main === 'red'
+                            ? 'bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.75)]'
+                            : sig.main === 'yellow'
+                              ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.8)]'
+                              : 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.75)]'
+                        }`}
+                      />
+                      <span className="hidden xl:inline text-slate-700">{sig.shortName}</span>
+                      <span className="text-[9px] text-slate-400">{sig.remaining}s</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {weather.rain_probability >= 50 && (
               <div className="inline-flex items-center gap-1 rounded-xl border border-sky-300 bg-[#fffcf7]/95 px-2.5 py-1.5 text-[11px] font-bold text-sky-800 shadow-xs">

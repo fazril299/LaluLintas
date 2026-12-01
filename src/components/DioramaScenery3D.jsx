@@ -2,6 +2,16 @@ import React, { useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { Html, Line } from '@react-three/drei';
 import { CORRIDORS, getTerrainHeight, SIDE_JUNCTIONS } from '../data/puncakData';
+import {
+  getCorridorDim,
+  getGradedTerrainHeight,
+  isCoveredByHigherPriorityRoad,
+  isNearAnyRoadXZ,
+  isNearRiverXZ,
+  isPointInsideOtherRoadAsphalt,
+  RIVER_PATHS,
+  ROAD_DIMENSIONS,
+} from '../utils/roadNetwork';
 import { CisaruaLandmarks3D } from './CisaruaLandmarks3D';
 
 const STATUS_COLORS = {
@@ -9,6 +19,10 @@ const STATUS_COLORS = {
   Padat: '#f59e0b',
   Macet: '#ef4444',
 };
+
+const GAME_ASPHALT_COLOR = '#3b475a';
+const CURB_TOP_COLOR = '#ebe4d6';
+const CURB_WALL_COLOR = '#cfc6b4';
 
 // Shared geometries & materials untuk optimasi WebGL (kurangi draw-call & memori hingga ~80%)
 const SHARED_GEO = {
@@ -68,128 +82,37 @@ const ROOF_MAT_MAP = {
 
 // Area objek wisata + gerbang + simpang utama agar rumah/pohon generik tidak menumpuk
 const TOURISM_FOOTPRINTS = [
-  [-16.2, 1.2, 3.0],  // GT Ciawi / KM 45A
-  [-9.2, 0.5, 3.0],   // Masjid Harakatul Jannah (Simpang Gadog)
-  [-8.4, 11.8, 2.8],  // Kopi Daong / Vimala Hills
-  [-2.8, 7.2, 2.4],   // Nicole's & MiniMania
-  [2.2, 1.6, 2.8],    // Cimory Dairyland Riverside
-  [6.0, 4.2, 2.4],    // Simpang 4 Grand Ussu / Hankam
-  [10.8, -2.6, 2.6],  // The Ranch & Royal Safari Garden
-  [15.4, 6.2, 2.4],   // Jl. Taman Safari
-  [11.4, 9.8, 2.8],   // HeHa Waterfall
-  [15.8, 15.6, 3.8],  // Taman Safari Indonesia
-  [23.2, 8.4, 3.4],   // Gunung Mas
+  [-35.5, -4.0, 4.2],  // GT Ciawi / KM 45A
+  [-22.0, -3.5, 4.0],  // Masjid Harakatul Jannah
+  [-23.5, 22.0, 4.0],  // Kopi Daong / Vimala Hills
+  [-7.0, 8.2, 3.6],    // Nicole's & MiniMania
+  [4.5, -4.8, 4.0],    // Cimory Dairyland Riverside
+  [18.5, 2.0, 3.8],    // Simpang 4 Grand Ussu
+  [29.5, -12.0, 3.8],  // The Ranch
+  [30.0, 22.8, 4.0],   // HeHa Waterfall
+  [40.0, 36.5, 5.0],   // Taman Safari Indonesia
+  [53.0, 13.5, 4.6],   // Gunung Mas
 ];
 
 function isInsideTourismFootprint(x, z) {
   return TOURISM_FOOTPRINTS.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r);
 }
 
-// Sampel seluruh koridor, cabang jalan & sungai agar rumah, ruko, tiang, dan pohon TIDAK PERNAH menumpuk di atas aspal
-let cachedRoadSamples = null;
-function getAllRoadSamples() {
-  if (cachedRoadSamples) return cachedRoadSamples;
-  const samples = [];
-
-  CORRIDORS.forEach((c) => {
-    const hw = c.is_priority ? 1.88 : c.is_toll ? 1.74 : 1.28;
-    const curve = new THREE.CatmullRomCurve3(
-      c.points.map((p) => new THREE.Vector3(...p)),
-      false,
-      'centripetal',
-      0.5
-    );
-    const steps = c.id === 1 ? 140 : 70;
-    for (let i = 0; i <= steps; i++) {
-      const pt = curve.getPointAt(i / steps);
-      samples.push([pt.x, pt.z, hw]);
-    }
-  });
-
-  SIDE_JUNCTIONS.forEach((j) => {
-    const pts = j.points.map(([x, z]) => new THREE.Vector3(x, getTerrainHeight(x, z), z));
-    const curve = new THREE.CatmullRomCurve3(
-      pts.length === 2 ? [pts[0], pts[0].clone().lerp(pts[1], 0.5), pts[1]] : pts,
-      false,
-      'centripetal',
-      0.5
-    );
-    for (let i = 0; i <= 30; i++) {
-      const pt = curve.getPointAt(i / 30);
-      samples.push([pt.x, pt.z, j.width + 0.25]);
-    }
-  });
-
-  // Sampel sungai agar bangunan/pohon tidak berdiri di tengah aliran sungai
-  [
-    [[-5.8, -5.0], [-4.9, 3.3], [-3.8, 12.5]],
-    [[2.0, -3.5], [2.8, 6.2], [3.6, 13.5]],
-  ].forEach((coords) => {
-    const curve = new THREE.CatmullRomCurve3(coords.map(([x, z]) => new THREE.Vector3(x, 0, z)));
-    for (let i = 0; i <= 24; i++) {
-      const pt = curve.getPointAt(i / 24);
-      samples.push([pt.x, pt.z, 0.7]);
-    }
-  });
-
-  cachedRoadSamples = samples;
-  return samples;
-}
-
 function isNearAnyRoad(x, z, extraRadius = 0.65) {
-  const samples = getAllRoadSamples();
-  for (let i = 0; i < samples.length; i++) {
-    const [rx, rz, hw] = samples[i];
-    if (Math.hypot(x - rx, z - rz) < hw + extraRadius) {
-      return true;
-    }
-  }
-  return false;
+  return isNearAnyRoadXZ(x, z, extraRadius) || isNearRiverXZ(x, z, 0.35);
 }
 
-// Hitung tinggi maksimum permukaan across lebar penuh jalan agar pita aspal & marka tidak pernah tertembus bukit terrain
-function sampleRoadCrossMaxY(point, side, halfWidth) {
-  let maxY = getTerrainHeight(point.x, point.z);
-  const factors = [-1, -0.5, 0.5, 1];
-  for (let k = 0; k < factors.length; k++) {
-    const off = factors[k] * halfWidth;
-    const y = getTerrainHeight(point.x + side.x * off, point.z + side.z * off);
-    if (y > maxY) maxY = y;
-  }
-  return maxY;
-}
-
-// Membangun geometri pita jalan mulus yang selalu berada di atas puncak segitiga terrain (bebas pecah/z-fighting)
-function createRoadRibbonGeometry(
-  curve,
-  halfWidth = 0.62,
-  segments = 160,
-  yOffset = 0.12,
-  segmentSnapshots = null,
-  overrideColorHex = null,
-  sampleWidth = null
-) {
+// Bangun pita aspal mulus sejajar kurva dengan tutup ujung bundar & anti-lipatan (bowtie)
+function createAsphaltRibbonGeometry(curve, halfWidth = 0.8, segments = 140, yOffset = 0.14, withEndCaps = true) {
   const positions = [];
   const uvs = [];
-  const colors = [];
   const indices = [];
   const up = new THREE.Vector3(0, 1, 0);
-  const tmpColor = new THREE.Color();
-  const effectiveSampleW = sampleWidth ?? halfWidth;
-
-  const getColorForU = (u) => {
-    if (overrideColorHex) return tmpColor.set(overrideColorHex);
-    if (segmentSnapshots && segmentSnapshots.length > 0) {
-      const seg =
-        segmentSnapshots.find((s) => u >= s.uStart && u <= s.uEnd) ||
-        segmentSnapshots[segmentSnapshots.length - 1];
-      return tmpColor.set(STATUS_COLORS[seg.density_level] || '#10b981');
-    }
-    return tmpColor.set('#ffffff');
-  };
 
   let prevLeft = null;
   let prevRight = null;
+  let firstFrame = null;
+  let lastFrame = null;
 
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
@@ -200,18 +123,13 @@ function createRoadRibbonGeometry(
     const left = point.clone().addScaledVector(side, -halfWidth);
     const right = point.clone().addScaledVector(side, halfWidth);
 
-    // Cegah lipatan pita (bowtie fold) pada tikungan dalam yang tajam
     if (prevLeft) {
       const fwdXZ = new THREE.Vector2(tangent.x, tangent.z).normalize();
-      const dLx = left.x - prevLeft.x;
-      const dLz = left.z - prevLeft.z;
-      if (dLx * fwdXZ.x + dLz * fwdXZ.y < 0.002) {
+      if ((left.x - prevLeft.x) * fwdXZ.x + (left.z - prevLeft.z) * fwdXZ.y < 0.002) {
         left.x = prevLeft.x;
         left.z = prevLeft.z;
       }
-      const dRx = right.x - prevRight.x;
-      const dRz = right.z - prevRight.z;
-      if (dRx * fwdXZ.x + dRz * fwdXZ.y < 0.002) {
+      if ((right.x - prevRight.x) * fwdXZ.x + (right.z - prevRight.z) * fwdXZ.y < 0.002) {
         right.x = prevRight.x;
         right.z = prevRight.z;
       }
@@ -219,18 +137,13 @@ function createRoadRibbonGeometry(
     prevLeft = left;
     prevRight = right;
 
-    // Gunakan tinggi maksimum lokal 5-titik melintang agar permukaan jalan datar & bebas z-fighting
-    const maxY = sampleRoadCrossMaxY(point, side, effectiveSampleW);
-    const y = maxY + yOffset;
+    const y = getTerrainHeight(point.x, point.z) + yOffset;
+    if (i === 0) firstFrame = { center: new THREE.Vector3(point.x, y, point.z), tan: tangent.clone(), side: side.clone() };
+    if (i === segments) lastFrame = { center: new THREE.Vector3(point.x, y, point.z), tan: tangent.clone(), side: side.clone() };
 
     positions.push(left.x, y, left.z);
     positions.push(right.x, y, right.z);
-
-    uvs.push(0, t * 26);
-    uvs.push(1, t * 26);
-
-    const c = getColorForU(t);
-    colors.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    uvs.push(0, t * 24, 1, t * 24);
 
     if (i < segments) {
       const a = i * 2;
@@ -241,11 +154,268 @@ function createRoadRibbonGeometry(
     }
   }
 
+  // Tutup ujung setengah lingkaran agar ujung jalan raya terlihat rapih seperti aset game
+  const addCap = (frame, dirSign) => {
+    if (!frame) return;
+    const steps = 8;
+    const cIdx = positions.length / 3;
+    positions.push(frame.center.x, frame.center.y, frame.center.z);
+    uvs.push(0.5, 0);
+    for (let s = 0; s <= steps; s++) {
+      const angle = (s / steps) * Math.PI;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const px = frame.center.x + frame.side.x * cosA * halfWidth + frame.tan.x * dirSign * sinA * halfWidth;
+      const pz = frame.center.z + frame.side.z * cosA * halfWidth + frame.tan.z * dirSign * sinA * halfWidth;
+      positions.push(px, frame.center.y, pz);
+      uvs.push(0.5 + 0.5 * cosA, 0.5 * sinA);
+      if (s > 0) {
+        const cur = cIdx + 1 + s;
+        const prev = cIdx + s;
+        if (dirSign < 0) indices.push(cIdx, prev, cur);
+        else indices.push(cIdx, cur, prev);
+      }
+    }
+  };
+
+  if (withEndCaps) {
+    addCap(firstFrame, -1);
+    addCap(lastFrame, 1);
+  }
+
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Bangun trotoar beton 3D + trim status tipis + garis ink kartun + marka putus yang otomatis berhenti di mulut simpang
+function buildGameRoadDetails(
+  curve,
+  roadKey,
+  dim,
+  segments,
+  segmentSnapshots = null,
+  statusColorHex = '#10b981',
+  includeMarkings = true,
+  includeEdgeLines = false
+) {
+  const up = new THREE.Vector3(0, 1, 0);
+  const tmpColor = new THREE.Color();
+  const { halfW, curbW, roadY, curbY, markY } = dim;
+  const totalW = halfW + curbW;
+  const trimW = Math.min(curbW * 0.48, 0.1);
+  const skirtBottomOffset = roadY - 0.16;
+
+  const getColorForU = (u) => {
+    if (segmentSnapshots && segmentSnapshots.length > 0) {
+      const seg =
+        segmentSnapshots.find((s) => u >= s.uStart && u <= s.uEnd) ||
+        segmentSnapshots[segmentSnapshots.length - 1];
+      return tmpColor.set(STATUS_COLORS[seg.density_level] || '#10b981');
+    }
+    return tmpColor.set(statusColorHex);
+  };
+
+  const samples = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const p = curve.getPointAt(t);
+    const tan = curve.getTangentAt(t).normalize();
+    const side = new THREE.Vector3().crossVectors(tan, up).normalize();
+    const baseY = getTerrainHeight(p.x, p.z);
+    samples.push({ t, p, tan, side, baseY });
+  }
+
+  // Geometri trotoar beton (top + dinding samping luar agar solid seperti balok 3D)
+  const curbPos = [];
+  const curbColors = [];
+  const curbIdx = [];
+
+  // Geometri garis status ramping di tepi dalam trotoar
+  const trimPos = [];
+  const trimColors = [];
+  const trimIdx = [];
+
+  const outerInkChunks = [];
+  const innerInkChunks = [];
+  const topCol = new THREE.Color(CURB_TOP_COLOR);
+  const wallCol = new THREE.Color(CURB_WALL_COLOR);
+
+  const pushQuad = (posArr, colArr, idxArr, p0, p1, p2, p3, cTop, cBot = cTop) => {
+    const start = posArr.length / 3;
+    posArr.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
+    colArr.push(
+      cTop.r, cTop.g, cTop.b,
+      cTop.r, cTop.g, cTop.b,
+      cBot.r, cBot.g, cBot.b,
+      cBot.r, cBot.g, cBot.b
+    );
+    idxArr.push(start, start + 1, start + 2, start + 1, start + 3, start + 2);
+  };
+
+  [-1, 1].forEach((sideSign) => {
+    let curOuterInk = [];
+    let curInnerInk = [];
+
+    for (let i = 0; i < segments; i++) {
+      const sA = samples[i];
+      const sB = samples[i + 1];
+      const midPtX = (sA.p.x + sB.p.x) * 0.5 + (sA.side.x + sB.side.x) * 0.5 * sideSign * (halfW + curbW * 0.45);
+      const midPtZ = (sA.p.z + sB.p.z) * 0.5 + (sA.side.z + sB.side.z) * 0.5 * sideSign * (halfW + curbW * 0.45);
+
+      const blocked = isPointInsideOtherRoadAsphalt(midPtX, midPtZ, roadKey, 0.12);
+      if (blocked) {
+        if (curOuterInk.length >= 2) outerInkChunks.push(curOuterInk);
+        if (curInnerInk.length >= 2) innerInkChunks.push(curInnerInk);
+        curOuterInk = [];
+        curInnerInk = [];
+        continue;
+      }
+
+      const inA = new THREE.Vector3(
+        sA.p.x + sA.side.x * sideSign * halfW,
+        sA.baseY + curbY,
+        sA.p.z + sA.side.z * sideSign * halfW
+      );
+      const outA = new THREE.Vector3(
+        sA.p.x + sA.side.x * sideSign * totalW,
+        sA.baseY + curbY,
+        sA.p.z + sA.side.z * sideSign * totalW
+      );
+      const inB = new THREE.Vector3(
+        sB.p.x + sB.side.x * sideSign * halfW,
+        sB.baseY + curbY,
+        sB.p.z + sB.side.z * sideSign * halfW
+      );
+      const outB = new THREE.Vector3(
+        sB.p.x + sB.side.x * sideSign * totalW,
+        sB.baseY + curbY,
+        sB.p.z + sB.side.z * sideSign * totalW
+      );
+
+      // Atas trotoar
+      if (sideSign > 0) pushQuad(curbPos, curbColors, curbIdx, inA, inB, outA, outB, topCol, topCol);
+      else pushQuad(curbPos, curbColors, curbIdx, outA, outB, inA, inB, topCol, topCol);
+
+      // Dinding luar trotoar turun ke tanggul terrain (tidak mengambang)
+      const wallBotA = new THREE.Vector3(outA.x, sA.baseY + skirtBottomOffset, outA.z);
+      const wallBotB = new THREE.Vector3(outB.x, sB.baseY + skirtBottomOffset, outB.z);
+      if (sideSign > 0) pushQuad(curbPos, curbColors, curbIdx, outA, outB, wallBotA, wallBotB, topCol, wallCol);
+      else pushQuad(curbPos, curbColors, curbIdx, wallBotA, wallBotB, outA, outB, wallCol, topCol);
+
+      // Trim status tipis di tepi dalam trotoar
+      const tInA = new THREE.Vector3(
+        sA.p.x + sA.side.x * sideSign * (halfW + 0.01),
+        sA.baseY + curbY + 0.005,
+        sA.p.z + sA.side.z * sideSign * (halfW + 0.01)
+      );
+      const tOutA = new THREE.Vector3(
+        sA.p.x + sA.side.x * sideSign * (halfW + trimW),
+        sA.baseY + curbY + 0.005,
+        sA.p.z + sA.side.z * sideSign * (halfW + trimW)
+      );
+      const tInB = new THREE.Vector3(
+        sB.p.x + sB.side.x * sideSign * (halfW + 0.01),
+        sB.baseY + curbY + 0.005,
+        sB.p.z + sB.side.z * sideSign * (halfW + 0.01)
+      );
+      const tOutB = new THREE.Vector3(
+        sB.p.x + sB.side.x * sideSign * (halfW + trimW),
+        sB.baseY + curbY + 0.005,
+        sB.p.z + sB.side.z * sideSign * (halfW + trimW)
+      );
+      const stColA = getColorForU(sA.t).clone();
+      const stColB = getColorForU(sB.t).clone();
+      if (sideSign > 0) pushQuad(trimPos, trimColors, trimIdx, tInA, tInB, tOutA, tOutB, stColA, stColB);
+      else pushQuad(trimPos, trimColors, trimIdx, tOutA, tOutB, tInA, tInB, stColA, stColB);
+
+      if (curOuterInk.length === 0) curOuterInk.push([outA.x, outA.y + 0.008, outA.z]);
+      curOuterInk.push([outB.x, outB.y + 0.008, outB.z]);
+
+      if (curInnerInk.length === 0) curInnerInk.push([inA.x, inA.y + 0.008, inA.z]);
+      curInnerInk.push([inB.x, inB.y + 0.008, inB.z]);
+    }
+    if (curOuterInk.length >= 2) outerInkChunks.push(curOuterInk);
+    if (curInnerInk.length >= 2) innerInkChunks.push(curInnerInk);
+  });
+
+  const curbGeo = new THREE.BufferGeometry();
+  curbGeo.setAttribute('position', new THREE.Float32BufferAttribute(curbPos, 3));
+  curbGeo.setAttribute('color', new THREE.Float32BufferAttribute(curbColors, 3));
+  curbGeo.setIndex(curbIdx);
+  curbGeo.computeVertexNormals();
+
+  const trimGeo = new THREE.BufferGeometry();
+  trimGeo.setAttribute('position', new THREE.Float32BufferAttribute(trimPos, 3));
+  trimGeo.setAttribute('color', new THREE.Float32BufferAttribute(trimColors, 3));
+  trimGeo.setIndex(trimIdx);
+  trimGeo.computeVertexNormals();
+
+  return { curbGeo, trimGeo, outerInkChunks, innerInkChunks };
+}
+
+// Bangun corak garis putus-putus atau solid 3D nyata di atas permukaan aspal (selalu tajam dari dekat hingga jauh)
+function createLaneStripesGeometry(
+  curve,
+  roadKey,
+  ownPriority,
+  laneOffsets = [0],
+  markY = 0.16,
+  halfStripeW = 0.1,
+  dashLen = 1.25,
+  gapLen = 0.85
+) {
+  const pos = [];
+  const idx = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const length = curve.getLength();
+  const stepDist = 0.42;
+  const totalSteps = Math.max(24, Math.floor(length / stepDist));
+  const cycle = dashLen + gapLen;
+
+  laneOffsets.forEach((laneOff) => {
+    for (let i = 0; i < totalSteps; i++) {
+      const distMid = ((i + 0.5) / totalSteps) * length;
+      if (gapLen > 0 && distMid % cycle > dashLen) continue;
+
+      const tA = i / totalSteps;
+      const tB = (i + 1) / totalSteps;
+      const pA = curve.getPointAt(tA);
+      const pB = curve.getPointAt(tB);
+      const tanA = curve.getTangentAt(tA).normalize();
+      const sideA = new THREE.Vector3().crossVectors(tanA, up).normalize();
+      const tanB = curve.getTangentAt(tB).normalize();
+      const sideB = new THREE.Vector3().crossVectors(tanB, up).normalize();
+
+      const midX = (pA.x + pB.x) * 0.5 + sideA.x * laneOff;
+      const midZ = (pA.z + pB.z) * 0.5 + sideA.z * laneOff;
+      if (isCoveredByHigherPriorityRoad(midX, midZ, roadKey, ownPriority)) continue;
+
+      const yA = getTerrainHeight(pA.x, pA.z) + markY;
+      const yB = getTerrainHeight(pB.x, pB.z) + markY;
+
+      const start = pos.length / 3;
+      const lAx = pA.x + sideA.x * (laneOff - halfStripeW);
+      const lAz = pA.z + sideA.z * (laneOff - halfStripeW);
+      const rAx = pA.x + sideA.x * (laneOff + halfStripeW);
+      const rAz = pA.z + sideA.z * (laneOff + halfStripeW);
+
+      const lBx = pB.x + sideB.x * (laneOff - halfStripeW);
+      const lBz = pB.z + sideB.z * (laneOff - halfStripeW);
+      const rBx = pB.x + sideB.x * (laneOff + halfStripeW);
+      const rBz = pB.z + sideB.z * (laneOff + halfStripeW);
+
+      pos.push(lAx, yA, lAz, rAx, yA, rAz, lBx, yB, lBz, rBx, yB, rBz);
+      idx.push(start, start + 1, start + 2, start + 1, start + 3, start + 2);
+    }
+  });
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
 }
@@ -262,79 +432,69 @@ export function AsphaltRoad3D({
 }) {
   const [hovered, setHovered] = useState(false);
 
-  const halfW = corridor.is_priority ? 1.58 : corridor.is_toll ? 1.48 : 1.05;
-  const curbExtra = corridor.is_priority ? 0.28 : corridor.is_toll ? 0.22 : 0.18;
-  const totalHalfW = halfW + curbExtra;
-  const isTrunk = corridor.is_priority || corridor.is_toll;
-  const roadSegments = corridor.id === 1 ? 240 : 140;
-  // Semua bahu/curb berada DI BAWAH semua aspal jalan (agar bahu tidak memotong simpang)
-  const curbY = isTrunk ? 0.098 : 0.082;
-  const roadY = isTrunk ? 0.164 : 0.144;
-  const markY = isTrunk ? 0.178 : 0.156;
+  const dim = getCorridorDim(corridor);
+  const { halfW, roadY, markY } = dim;
+  const roadSegments = corridor.id === 1 ? 220 : 120;
+  const roadPriority = corridor.is_priority ? 3 : corridor.is_toll ? 2 : 1;
 
   const statusColor = isAlternativeHighlighted
     ? '#06b6d4'
     : STATUS_COLORS[snapshot.density_level] || '#10b981';
 
+  // Tanpa withEndCaps agar tidak menimbulkan bundaran/cembungan di tepi persimpangan
   const roadGeo = useMemo(
-    () => createRoadRibbonGeometry(curve, halfW, roadSegments, roadY, null, null, totalHalfW),
-    [curve, halfW, roadSegments, roadY, totalHalfW]
+    () => createAsphaltRibbonGeometry(curve, halfW, roadSegments, roadY, false),
+    [curve, halfW, roadSegments, roadY]
   );
+
   const segKey = segmentSnapshots ? segmentSnapshots.map((s) => s.density_level).join('-') : statusColor;
-  const curbGeo = useMemo(
+  const roadDetails = useMemo(
     () =>
-      createRoadRibbonGeometry(
+      buildGameRoadDetails(
         curve,
-        totalHalfW,
+        `cor-${corridor.id}`,
+        dim,
         roadSegments,
-        curbY,
         corridor.id === 1 && !isAlternativeHighlighted ? segmentSnapshots : null,
-        corridor.id === 1 && !isAlternativeHighlighted ? null : statusColor,
-        totalHalfW
+        statusColor,
+        false,
+        false
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [curve, totalHalfW, roadSegments, curbY, segKey, isAlternativeHighlighted, statusColor, corridor.id]
+    [curve, corridor.id, roadSegments, segKey, isAlternativeHighlighted, statusColor]
   );
 
-  // Median beton pembatas khusus untuk Tol Jagorawi
+  // Corak garis putus-putus tengah & garis lajur 3D nyata di atas aspal
+  const dashedStripesGeo = useMemo(() => {
+    if (corridor.is_toll) {
+      return createLaneStripesGeometry(curve, `cor-${corridor.id}`, roadPriority, [-0.96, 0.96], markY, 0.1, 1.3, 0.85);
+    }
+    if (corridor.is_priority) {
+      return createLaneStripesGeometry(curve, `cor-${corridor.id}`, roadPriority, [0], markY, 0.125, 1.45, 0.85);
+    }
+    return createLaneStripesGeometry(curve, `cor-${corridor.id}`, roadPriority, [0], markY, 0.1, 1.2, 0.8);
+  }, [curve, corridor.id, corridor.is_toll, corridor.is_priority, roadPriority, markY]);
+
+  const solidEdgesGeo = useMemo(
+    () =>
+      createLaneStripesGeometry(
+        curve,
+        `cor-${corridor.id}`,
+        roadPriority,
+        [-(halfW - 0.18), halfW - 0.18],
+        markY,
+        0.06,
+        2.0,
+        0
+      ),
+    [curve, corridor.id, roadPriority, halfW, markY]
+  );
+
+  // Median beton 3D untuk Tol Jagorawi
   const tollMedianGeo = useMemo(
-    () => (corridor.is_toll ? createRoadRibbonGeometry(curve, 0.09, 96, markY + 0.02, null, null, totalHalfW) : null),
-    [curve, corridor.is_toll, markY, totalHalfW]
+    () => (corridor.is_toll ? createAsphaltRibbonGeometry(curve, 0.11, 96, markY + 0.045, false) : null),
+    [curve, corridor.is_toll, markY]
   );
-
-  const centerLinePoints = useMemo(() => {
-    const up = new THREE.Vector3(0, 1, 0);
-    const pts = [];
-    for (let i = 0; i <= roadSegments; i++) {
-      const t = i / roadSegments;
-      const p = curve.getPointAt(t);
-      const tan = curve.getTangentAt(t).normalize();
-      const side = new THREE.Vector3().crossVectors(tan, up).normalize();
-      const maxY = sampleRoadCrossMaxY(p, side, totalHalfW);
-      pts.push([p.x, maxY + markY, p.z]);
-    }
-    return pts;
-  }, [curve, roadSegments, totalHalfW, markY]);
-
-  const edgeLines = useMemo(() => {
-    if (!corridor.is_priority && !corridor.is_toll) return null;
-    const up = new THREE.Vector3(0, 1, 0);
-    const leftPts = [];
-    const rightPts = [];
-    const steps = 140;
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
-      const pt = curve.getPointAt(u);
-      const tan = curve.getTangentAt(u).normalize();
-      const side = new THREE.Vector3().crossVectors(tan, up).normalize();
-      const maxY = sampleRoadCrossMaxY(pt, side, totalHalfW);
-      const l = pt.clone().addScaledVector(side, -(halfW - 0.1));
-      const r = pt.clone().addScaledVector(side, halfW - 0.1);
-      leftPts.push([l.x, maxY + markY, l.z]);
-      rightPts.push([r.x, maxY + markY, r.z]);
-    }
-    return { leftPts, rightPts };
-  }, [curve, corridor.is_priority, corridor.is_toll, halfW, totalHalfW, markY]);
 
   const roadsideData = useMemo(() => {
     const up = new THREE.Vector3(0, 1, 0);
@@ -345,7 +505,7 @@ export function AsphaltRoad3D({
     const wireRight = [];
 
     if (corridor.id === 1 || corridor.id === 2 || corridor.id === 3) {
-      const poleSteps = corridor.id === 1 ? 16 : corridor.id === 2 ? 10 : 7;
+      const poleSteps = corridor.id === 1 ? 22 : corridor.id === 2 ? 12 : 9;
       for (let i = 1; i < poleSteps; i++) {
         const u = i / poleSteps;
         const pt = curve.getPointAt(u);
@@ -355,14 +515,23 @@ export function AsphaltRoad3D({
 
         const isEven = i % 2 === 0;
         const poleSide = isEven ? 1 : -1;
-        const polePt = pt.clone().addScaledVector(side, poleSide * (halfW + 0.34));
-        const lampPt = pt.clone().addScaledVector(side, -poleSide * (halfW + 0.28));
+        const offsetDist = halfW + dim.curbW * 0.78;
+        const polePt = pt.clone().addScaledVector(side, poleSide * offsetDist);
+        const lampPt = pt.clone().addScaledVector(side, -poleSide * offsetDist);
 
-        const py = getTerrainHeight(polePt.x, polePt.z);
-        const ly = getTerrainHeight(lampPt.x, lampPt.z);
+        const py = getTerrainHeight(polePt.x, polePt.z) + dim.curbY * 0.9;
+        const ly = getTerrainHeight(lampPt.x, lampPt.z) + dim.curbY * 0.9;
+        const ownKey = `cor-${corridor.id}`;
 
-        // Hanya pasang tiang/lampu jika tidak berdiri di atas persimpangan jalan lain
-        if (!isNearAnyRoad(polePt.x, polePt.z, -0.15) && !isNearAnyRoad(lampPt.x, lampPt.z, -0.15)) {
+        // Pasang tiang rapi di trotoar dan jangan pernah di dalam mulut persimpangan / sungai
+        const poleBlocked =
+          isPointInsideOtherRoadAsphalt(polePt.x, polePt.z, ownKey, 0.4) ||
+          isNearRiverXZ(polePt.x, polePt.z, 0.25);
+        const lampBlocked =
+          isPointInsideOtherRoadAsphalt(lampPt.x, lampPt.z, ownKey, 0.4) ||
+          isNearRiverXZ(lampPt.x, lampPt.z, 0.25);
+
+        if (!poleBlocked && !lampBlocked) {
           poles.push({
             pole: [polePt.x, py, polePt.z],
             lamp: [lampPt.x, ly, lampPt.z],
@@ -380,7 +549,7 @@ export function AsphaltRoad3D({
     }
 
     if (corridor.id === 1 || corridor.id === 3 || corridor.id === 4 || corridor.id === 6 || corridor.id === 7) {
-      const slotCount = corridor.id === 1 ? 30 : 10;
+      const slotCount = corridor.id === 1 ? 42 : 16;
       const roofColors = ['#c2410c', '#0f766e', '#b45309', '#475569'];
 
       for (let i = 1; i < slotCount; i++) {
@@ -400,7 +569,7 @@ export function AsphaltRoad3D({
         [-1, 1].forEach((sideSign, sIdx) => {
           const seed = i * 7 + sIdx * 13 + corridor.id * 3;
           if (seed % 3 === 0) {
-            const treeDist = halfW + 1.15 + (seed % 3) * 0.35;
+            const treeDist = halfW + dim.curbW + 0.9 + (seed % 3) * 0.35;
             const tp = pt.clone().addScaledVector(side, sideSign * treeDist);
             if (!isInsideTourismFootprint(tp.x, tp.z) && !isNearAnyRoad(tp.x, tp.z, 0.35)) {
               trees.push({
@@ -410,7 +579,7 @@ export function AsphaltRoad3D({
               });
             }
           } else {
-            const bDist = halfW + 1.55 + (seed % 2) * 0.32;
+            const bDist = halfW + dim.curbW + 1.25 + (seed % 2) * 0.32;
             const bp = pt.clone().addScaledVector(side, sideSign * bDist);
             if (!isInsideTourismFootprint(bp.x, bp.z) && !isNearAnyRoad(bp.x, bp.z, 0.72)) {
               const faceRoadRot = roadAngle + (sideSign > 0 ? -Math.PI / 2 : Math.PI / 2);
@@ -452,13 +621,13 @@ export function AsphaltRoad3D({
     const gBuilding = gPt.clone().addScaledVector(gSide, halfW + 1.55); // Sisi selatan agar Masjid Harakatul Jannah di sisi utara
     const gCone = gPt.clone().addScaledVector(gSide, -(halfW + 0.05));
 
-    const pPt = curve.getPointAt(0.48);
-    const pTan = curve.getTangentAt(0.48).normalize();
+    const pPt = curve.getPointAt(0.455);
+    const pTan = curve.getTangentAt(0.455).normalize();
     const pSide = new THREE.Vector3().crossVectors(pTan, up).normalize();
     const pRot = Math.atan2(pTan.x, pTan.z);
 
-    const pNorth = pPt.clone().addScaledVector(pSide, -(halfW + 1.35));
-    const pSouth = pPt.clone().addScaledVector(pSide, halfW + 1.25);
+    const pNorth = pPt.clone().addScaledVector(pSide, -(halfW + 1.15));
+    const pSouth = pPt.clone().addScaledVector(pSide, halfW + 1.05);
     const pCone = pPt.clone().addScaledVector(pSide, halfW + 0.05);
 
     return {
@@ -474,38 +643,7 @@ export function AsphaltRoad3D({
 
   return (
     <group>
-      {/* Bahu Jalan Status Lalu Lintas per-Segmen Google Maps */}
-      <mesh
-        geometry={curbGeo}
-        receiveShadow
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelect(corridor);
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          setHovered(true);
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={() => {
-          setHovered(false);
-          document.body.style.cursor = 'auto';
-        }}
-        userData={{ skipCartoonInk: true }}
-      >
-        <meshStandardMaterial
-          vertexColors
-          color="#ffffff"
-          emissive={isAlternativeHighlighted ? '#06b6d4' : '#1d2432'}
-          emissiveIntensity={isAlternativeHighlighted ? 0.65 : hovered || isSelected ? 0.45 : 0.15}
-          roughness={0.45}
-          polygonOffset
-          polygonOffsetFactor={-1}
-          polygonOffsetUnits={-1}
-        />
-      </mesh>
-
-      {/* Permukaan Aspal */}
+      {/* Permukaan Aspal Game Matte Slate */}
       <mesh
         geometry={roadGeo}
         receiveShadow
@@ -524,36 +662,52 @@ export function AsphaltRoad3D({
           document.body.style.cursor = 'auto';
         }}
       >
-        <meshToonMaterial
-          color={corridor.is_priority ? '#283142' : '#333d52'}
-          polygonOffset
-          polygonOffsetFactor={-2}
-          polygonOffsetUnits={-2}
+        <meshToonMaterial color={hovered || isSelected ? '#45546a' : GAME_ASPHALT_COLOR} />
+      </mesh>
+
+      {/* Trotoar Beton 3D & Dinding Bahu yang berhenti rapih di mulut simpang */}
+      <mesh geometry={roadDetails.curbGeo} receiveShadow castShadow userData={{ skipCartoonInk: true }}>
+        <meshToonMaterial vertexColors color="#ffffff" />
+      </mesh>
+
+      {/* Strip Indikator Status Kepadatan Ramping di Bibir Trotoar */}
+      <mesh
+        geometry={roadDetails.trimGeo}
+        userData={{ skipCartoonInk: true }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect(corridor);
+        }}
+      >
+        <meshStandardMaterial
+          vertexColors
+          color="#ffffff"
+          emissive={isAlternativeHighlighted ? '#06b6d4' : '#0f172a'}
+          emissiveIntensity={isAlternativeHighlighted ? 0.55 : hovered || isSelected ? 0.35 : 0.1}
+          roughness={0.4}
         />
       </mesh>
 
-      {/* Median Beton untuk Tol Jagorawi atau Garis Marka Tengah untuk Jalan Lain */}
-      {tollMedianGeo ? (
-        <mesh geometry={tollMedianGeo} receiveShadow userData={{ skipCartoonInk: true }}>
-          <meshToonMaterial color="#cbd5e1" />
-        </mesh>
-      ) : (
-        <Line
-          points={centerLinePoints}
-          color={corridor.is_priority ? '#facc15' : '#f8fafc'}
-          lineWidth={corridor.is_priority ? 2.2 : 1.4}
-          dashed={!corridor.is_priority}
-          dashSize={0.35}
-          gapSize={0.24}
-        />
-      )}
+      {/* Garis Outline Ink Kartun di Tepi Trotoar */}
+      {roadDetails.outerInkChunks.map((pts, idx) => (
+        <Line key={`oi-${idx}`} points={pts} color="#1d2432" lineWidth={1.6} />
+      ))}
+      {roadDetails.innerInkChunks.map((pts, idx) => (
+        <Line key={`ii-${idx}`} points={pts} color="#1d2432" lineWidth={1.0} transparent opacity={0.65} />
+      ))}
 
-      {edgeLines && (
-        <>
-          <Line points={edgeLines.leftPts} color="#f8fafc" lineWidth={1.4} />
-          <Line points={edgeLines.rightPts} color="#f8fafc" lineWidth={1.4} />
-        </>
+      {/* Median Beton Tol + Corak Garis Putus-Putus 3D di Semua Jalan */}
+      {tollMedianGeo && (
+        <mesh geometry={tollMedianGeo} castShadow receiveShadow userData={{ skipCartoonInk: true }}>
+          <meshToonMaterial color="#e5ded0" />
+        </mesh>
       )}
+      <mesh geometry={dashedStripesGeo} userData={{ skipCartoonInk: true }}>
+        <meshBasicMaterial color={corridor.is_priority ? '#facc15' : '#f8fafc'} />
+      </mesh>
+      <mesh geometry={solidEdgesGeo} userData={{ skipCartoonInk: true }}>
+        <meshBasicMaterial color="#f8fafc" transparent opacity={0.85} />
+      </mesh>
 
       {/* Tiang Listrik & PJU menggunakan Shared Geometry/Material */}
       {roadsideData.poles.map((item, idx) => (
@@ -562,13 +716,6 @@ export function AsphaltRoad3D({
           <StreetLamp3D position={item.lamp} rotationY={item.rotY} inwardSign={item.inwardSign} />
         </group>
       ))}
-
-      {roadsideData.wireLeft.length >= 2 && (
-        <Line points={roadsideData.wireLeft} color="#64748b" lineWidth={0.85} transparent opacity={0.55} />
-      )}
-      {roadsideData.wireRight.length >= 2 && (
-        <Line points={roadsideData.wireRight} color="#64748b" lineWidth={0.85} transparent opacity={0.55} />
-      )}
 
       {roadsideData.buildings.map((b, idx) =>
         b.isRuko ? (
@@ -839,29 +986,116 @@ function GadogCommandBuilding({ position, rotationY, gatePt }) {
 }
 
 function CiawiTollGate() {
-  const gy = getTerrainHeight(-16.2, 1.2);
+  const gy = getTerrainHeight(-35.5, -4.0) + 0.148;
   return (
-    <group position={[-16.2, gy, 1.2]} rotation={[0, Math.PI / 2 - 0.25, 0]}>
-      <mesh position={[0, 0.65, -1.62]} castShadow>
-        <boxGeometry args={[0.24, 1.45, 0.24]} />
-        <meshStandardMaterial color="#334155" />
+    <group position={[-35.5, gy, -4.0]} rotation={[0, 2.27, 0]}>
+      <mesh position={[0, 0.78, -2.35]} castShadow>
+        <boxGeometry args={[0.28, 1.56, 0.28]} />
+        <meshStandardMaterial color="#e7e0d2" />
       </mesh>
-      <mesh position={[0, 0.65, 1.62]} castShadow>
-        <boxGeometry args={[0.24, 1.45, 0.24]} />
-        <meshStandardMaterial color="#334155" />
+      <mesh position={[0, 0.78, 2.35]} castShadow>
+        <boxGeometry args={[0.28, 1.56, 0.28]} />
+        <meshStandardMaterial color="#e7e0d2" />
       </mesh>
-      <mesh position={[0, 1.38, 0]} castShadow>
-        <boxGeometry args={[0.62, 0.3, 3.65]} />
+      <mesh position={[0, 1.54, 0]} castShadow>
+        <boxGeometry args={[0.72, 0.36, 5.1]} />
         <meshStandardMaterial color="#1d4ed8" roughness={0.35} />
       </mesh>
     </group>
   );
 }
 
-// Jaringan Jalan Penghubung Besar Google Maps (lapisan tepat di bawah kolektor agar bebas z-fighting)
+// Gerbang Portal Jalan Raya di Ujung Peta + Jembatan Sungai Batu + Zebra Crosswalk
+function HighwayPortalsAndBridges3D() {
+  const portals = [
+    { x: -38.5, z: -26.0, rotY: 0.123, width: 4.8, color: '#15803d' },
+    { x: -31.0, z: 20.5, rotY: -0.195, width: 4.8, color: '#15803d' },
+    { x: -46.0, z: 6.0, rotY: 1.777, width: 3.5, color: '#0369a1' },
+    { x: 71.5, z: 19.0, rotY: 0.999, width: 5.0, color: '#0f766e' },
+  ];
+
+  const bridges = [
+    { x: -13.36, z: 0.76, rotY: 1.841, span: 3.0, halfW: 2.45 },   // Jembatan Pasir Angin
+    { x: 3.75, z: 2.36, rotY: 1.402, span: 3.0, halfW: 2.45 },      // Jembatan Sungai Cilember
+    { x: -18.48, z: 16.99, rotY: 1.06, span: 2.4, halfW: 1.66 },    // Jembatan Bypass Cikopo Barat
+    { x: 8.99, z: 17.01, rotY: 2.096, span: 2.4, halfW: 1.66 },     // Jembatan Bypass Cikopo Timur
+  ];
+
+  const crosswalks = [
+    { x: -21.61, z: 3.02, rotY: 1.513 },
+    { x: 0.54, z: 1.95, rotY: 1.472 },
+    { x: 18.18, z: 2.12, rotY: 1.942 },
+    { x: 27.59, z: 0.03, rotY: 1.493 },
+  ];
+
+  return (
+    <group>
+      {/* Portal Gerbang Jalan Batas Peta */}
+      {portals.map((p, idx) => {
+        const y = getTerrainHeight(p.x, p.z) + 0.145;
+        return (
+          <group key={`portal-${idx}`} position={[p.x, y, p.z]} rotation={[0, p.rotY, 0]}>
+            <mesh position={[-p.width * 0.5, 0.72, 0]} castShadow>
+              <boxGeometry args={[0.28, 1.44, 0.28]} />
+              <meshStandardMaterial color="#ece5d5" roughness={0.6} />
+            </mesh>
+            <mesh position={[p.width * 0.5, 0.72, 0]} castShadow>
+              <boxGeometry args={[0.28, 1.44, 0.28]} />
+              <meshStandardMaterial color="#ece5d5" roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 1.44, 0]} castShadow>
+              <boxGeometry args={[p.width + 0.52, 0.36, 0.38]} />
+              <meshStandardMaterial color={p.color} roughness={0.45} />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* Dinding Pengaman Jembatan Sungai */}
+      {bridges.map((b, idx) => {
+        const y = getTerrainHeight(b.x, b.z) + 0.165;
+        return (
+          <group key={`bridge-${idx}`} position={[b.x, y, b.z]} rotation={[0, b.rotY, 0]}>
+            {[-b.halfW, b.halfW].map((sx, si) => (
+              <group key={si} position={[sx, 0, 0]}>
+                <mesh position={[0, 0.09, 0]} castShadow>
+                  <boxGeometry args={[0.22, 0.32, b.span]} />
+                  <meshStandardMaterial color="#ebe4d6" roughness={0.65} />
+                </mesh>
+                <mesh position={[0, 0.27, 0]}>
+                  <boxGeometry args={[0.26, 0.08, b.span + 0.12]} />
+                  <meshStandardMaterial color="#64748b" roughness={0.5} />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        );
+      })}
+
+      {/* Zebra Crosswalk Penyeberangan Jalan */}
+      {crosswalks.map((cw, idx) => {
+        const y = getTerrainHeight(cw.x, cw.z) + 0.163;
+        return (
+          <group key={`cw-${idx}`} position={[cw.x, y, cw.z]} rotation={[0, cw.rotY, 0]}>
+            {[-1.56, -1.04, -0.52, 0, 0.52, 1.04, 1.56].map((ox, si) => (
+              <mesh key={si} position={[ox, 0, 0]} userData={{ skipCartoonInk: true }}>
+                <boxGeometry args={[0.26, 0.012, 1.05]} />
+                <meshBasicMaterial color="#f8fafc" />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+// Jaringan Jalan Penghubung Bergaya Game 3D dengan Trotoar & Corak Garis Putus-Putus Konsisten
 function SideJunctions3D() {
   const junctionGeos = useMemo(() => {
+    const dim = ROAD_DIMENSIONS.junction;
     return SIDE_JUNCTIONS.map((j) => {
+      const roadDim = { ...dim, halfW: j.width || dim.halfW };
       const pts = j.points.map(([x, z]) => new THREE.Vector3(x, getTerrainHeight(x, z), z));
       const curve = new THREE.CatmullRomCurve3(
         pts.length === 2 ? [pts[0], pts[0].clone().lerp(pts[1], 0.5), pts[1]] : pts,
@@ -869,22 +1103,30 @@ function SideJunctions3D() {
         'centripetal',
         0.5
       );
-      const totalW = j.width + 0.12;
-      const roadGeo = createRoadRibbonGeometry(curve, j.width, 64, 0.124, null, null, totalW);
+      const roadGeo = createAsphaltRibbonGeometry(curve, roadDim.halfW, 56, roadDim.roadY, false);
       const curbColor =
-        j.severity === 'Sangat Tinggi' ? '#ef4444' : j.severity === 'Tinggi' ? '#f59e0b' : '#94a3b8';
-      const curbGeo = createRoadRibbonGeometry(curve, totalW, 64, 0.068, null, curbColor, totalW);
-      const linePts = [];
-      const up = new THREE.Vector3(0, 1, 0);
-      for (let i = 0; i <= 48; i++) {
-        const t = i / 48;
-        const p = curve.getPointAt(t);
-        const tan = curve.getTangentAt(t).normalize();
-        const side = new THREE.Vector3().crossVectors(tan, up).normalize();
-        const maxY = sampleRoadCrossMaxY(p, side, totalW);
-        linePts.push([p.x, maxY + 0.136, p.z]);
-      }
-      return { id: j.id, roadGeo, curbGeo, linePts };
+        j.severity === 'Sangat Tinggi' ? '#ef4444' : j.severity === 'Tinggi' ? '#f59e0b' : '#64748b';
+      const details = buildGameRoadDetails(
+        curve,
+        `sj-${j.id}`,
+        roadDim,
+        56,
+        null,
+        curbColor,
+        false,
+        false
+      );
+      const dashedGeo = createLaneStripesGeometry(
+        curve,
+        `sj-${j.id}`,
+        0,
+        [0],
+        roadDim.markY,
+        0.09,
+        1.05,
+        0.75
+      );
+      return { id: j.id, roadGeo, details, dashedGeo };
     });
   }, []);
 
@@ -892,58 +1134,65 @@ function SideJunctions3D() {
     <group>
       {junctionGeos.map((jg) => (
         <group key={jg.id}>
-          <mesh geometry={jg.curbGeo} receiveShadow userData={{ skipCartoonInk: true }}>
-            <meshBasicMaterial vertexColors polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
-          </mesh>
           <mesh geometry={jg.roadGeo} receiveShadow userData={{ skipCartoonInk: true }}>
-            <meshToonMaterial color="#364154" polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+            <meshToonMaterial color={GAME_ASPHALT_COLOR} />
           </mesh>
-          <Line points={jg.linePts} color="#f8fafc" lineWidth={1.2} dashed dashSize={0.28} gapSize={0.22} />
+          <mesh geometry={jg.details.curbGeo} receiveShadow castShadow userData={{ skipCartoonInk: true }}>
+            <meshToonMaterial vertexColors color="#ffffff" />
+          </mesh>
+          <mesh geometry={jg.details.trimGeo} userData={{ skipCartoonInk: true }}>
+            <meshBasicMaterial vertexColors />
+          </mesh>
+          {jg.details.outerInkChunks.map((pts, idx) => (
+            <Line key={`joi-${idx}`} points={pts} color="#1d2432" lineWidth={1.3} />
+          ))}
+          <mesh geometry={jg.dashedGeo} userData={{ skipCartoonInk: true }}>
+            <meshBasicMaterial color="#f8fafc" />
+          </mesh>
         </group>
       ))}
     </group>
   );
 }
 
-// Aliran Sungai Pasir Angin & Sungai Cilember (berada di bawah jembatan jalan raya)
+// Aliran Sungai Pasir Angin & Sungai Cilember di palung terukir di bawah jembatan
 function CisaruaRivers3D() {
   const rivers = useMemo(() => {
-    const specs = [
-      [
-        [-5.8, -5.0],
-        [-4.9, 3.3],
-        [-3.8, 12.5],
-      ],
-      [
-        [2.0, -3.5],
-        [2.8, 6.2],
-        [3.6, 13.5],
-      ],
-    ];
-    return specs.map((coords, idx) => {
+    return RIVER_PATHS.map((coords, idx) => {
       const pts = coords.map(([x, z]) => new THREE.Vector3(x, getTerrainHeight(x, z), z));
       const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
-      return { idx, geo: createRoadRibbonGeometry(curve, 0.42, 48, 0.032, null, '#38bdf8') };
+      return {
+        idx,
+        bedGeo: createAsphaltRibbonGeometry(curve, 0.56, 48, -0.18, true),
+        waterGeo: createAsphaltRibbonGeometry(curve, 0.40, 48, -0.10, true),
+      };
     });
   }, []);
 
   return (
     <group>
       {rivers.map((r) => (
-        <mesh key={r.idx} geometry={r.geo} receiveShadow userData={{ skipCartoonInk: true }}>
-          <meshToonMaterial color="#38bdf8" />
-        </mesh>
+        <group key={r.idx}>
+          <mesh geometry={r.bedGeo} receiveShadow userData={{ skipCartoonInk: true }}>
+            <meshToonMaterial color="#d9cdb8" />
+          </mesh>
+          <mesh geometry={r.waterGeo} receiveShadow userData={{ skipCartoonInk: true }}>
+            <meshToonMaterial color="#38bdf8" />
+          </mesh>
+        </group>
       ))}
     </group>
   );
 }
 
 export function DioramaScenery3D({ onSelectDest }) {
+  const offsetX = 12;
+  const offsetZ = 2;
   const { terrainGeo, gridTexture } = useMemo(() => {
-    const width = 164;
-    const depth = 128;
-    const segX = 164;
-    const segZ = 128;
+    const width = 166;
+    const depth = 110;
+    const segX = 180;
+    const segZ = 120;
 
     const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
     geo.rotateX(-Math.PI / 2);
@@ -957,9 +1206,9 @@ export function DioramaScenery3D({ onSelectDest }) {
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
-      const y = getTerrainHeight(x, z);
+      const wx = pos.getX(i) + offsetX;
+      const wz = pos.getZ(i) + offsetZ;
+      const y = getGradedTerrainHeight(wx, wz);
       pos.setY(i, y);
 
       if (y < 1.2) {
@@ -989,7 +1238,7 @@ export function DioramaScenery3D({ onSelectDest }) {
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(82, 64);
+    tex.repeat.set(83, 55);
     tex.anisotropy = 4;
 
     return { terrainGeo: geo, gridTexture: tex };
@@ -997,11 +1246,12 @@ export function DioramaScenery3D({ onSelectDest }) {
 
   return (
     <group>
-      <mesh geometry={terrainGeo} receiveShadow>
+      <mesh geometry={terrainGeo} position={[offsetX, 0, offsetZ]} receiveShadow>
         <meshStandardMaterial vertexColors map={gridTexture} roughness={0.96} metalness={0.0} />
       </mesh>
       <CisaruaRivers3D />
       <SideJunctions3D />
+      <HighwayPortalsAndBridges3D />
       <CiawiTollGate />
       <CisaruaLandmarks3D onSelectDest={onSelectDest} />
     </group>

@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { CORRIDORS, DESTINATIONS, getTerrainHeight } from '../data/puncakData';
 
 export const TOURISM_PARKING_ZONES = [
-  { id: 'kopidaong', corridorIdx: 5, destId: 3, name: 'Kopi Daong / Vimala', entryU: 0.25, sideSign: 1, dist: 2.35, slots: 3 },
-  { id: 'cimory', corridorIdx: 0, destId: 2, name: 'Cimory Dairyland', entryU: 0.30, sideSign: -1, dist: 2.65, slots: 4 },
-  { id: 'heha', corridorIdx: 4, destId: 11, name: 'HeHa Waterfall', entryU: 0.62, sideSign: 1, dist: 2.55, slots: 3 },
-  { id: 'safari', corridorIdx: 4, destId: 1, name: 'Taman Safari', entryU: 0.96, sideSign: 0, dist: 1.0, slots: 6, isEndTerminal: true },
-  { id: 'gunungmas', corridorIdx: 0, destId: 4, name: 'Gunung Mas', entryU: 0.78, sideSign: 1, dist: 2.65, slots: 4 },
+  { id: 'kopidaong', corridorIdx: 5, destId: 3, name: 'Kopi Daong / Vimala', entryU: 0.25, sideSign: 1, dist: 3.45, slots: 4 },
+  { id: 'cimory', corridorIdx: 0, destId: 2, name: 'Cimory Dairyland', entryU: 0.30, sideSign: -1, dist: 3.85, slots: 5 },
+  { id: 'heha', corridorIdx: 4, destId: 11, name: 'HeHa Waterfall', entryU: 0.62, sideSign: 1, dist: 3.45, slots: 4 },
+  { id: 'safari', corridorIdx: 4, destId: 1, name: 'Taman Safari', entryU: 0.94, sideSign: 0, dist: 2.85, slots: 6, isEndTerminal: true },
+  { id: 'gunungmas', corridorIdx: 0, destId: 4, name: 'Gunung Mas', entryU: 0.78, sideSign: 1, dist: 3.85, slots: 5 },
 ];
 
 // Menghitung posisi dunia 3D tepat di samping jalan Cisarua & Jl. Taman Safari untuk tiap area parkir wisata
@@ -26,15 +26,15 @@ export function computeTourismParkingWorldZones() {
       ? pt.clone().addScaledVector(tan, zone.dist)
       : pt.clone().addScaledVector(side, zone.sideSign * zone.dist);
     const ptY = getTerrainHeight(pt.x, pt.z);
-    const roadY = Math.max(ptY, getTerrainHeight(center.x, center.z));
+    const roadY = ptY;
     const roadAngle = Math.atan2(tan.x, tan.z);
 
     // Driveway penghubung dari tepi jalan raya lebar ke tengah parkiran wisata
-    const roadEdge = zone.corridorIdx === 0 ? 1.55 : 1.05;
+    const roadEdge = zone.corridorIdx === 0 ? 2.35 : 1.55;
     const driveMid = zone.isEndTerminal
       ? pt.clone().addScaledVector(tan, zone.dist * 0.5)
       : pt.clone().addScaledVector(side, zone.sideSign * ((roadEdge + zone.dist) / 2));
-    driveMid.y = Math.max(ptY, getTerrainHeight(driveMid.x, driveMid.z));
+    driveMid.y = ptY;
 
     const slots = [];
     const slotSpacing = 0.56;
@@ -43,7 +43,7 @@ export function computeTourismParkingWorldZones() {
       const slotPos = zone.isEndTerminal
         ? center.clone().addScaledVector(side, alongOffset)
         : center.clone().addScaledVector(tan, alongOffset);
-      slotPos.y = Math.max(roadY, getTerrainHeight(slotPos.x, slotPos.z)) + 0.145;
+      slotPos.y = ptY + 0.145;
       const facePos = zone.isEndTerminal
         ? slotPos.clone().addScaledVector(tan, 0.6)
         : slotPos.clone().addScaledVector(side, zone.sideSign * 0.6);
@@ -55,7 +55,7 @@ export function computeTourismParkingWorldZones() {
       ...zone,
       center: [center.x, roadY, center.z],
       driveMid: [driveMid.x, driveMid.y, driveMid.z],
-      driveLen: zone.isEndTerminal ? 0.9 : zone.dist - 0.9,
+      driveLen: zone.isEndTerminal ? 2.0 : zone.dist - roadEdge + 0.15,
       roadAngle,
       width: zone.slots * slotSpacing + 0.45,
       slotList: slots,
@@ -69,19 +69,21 @@ export function computeTourismParkingWorldZones() {
 function ConnectedParkingLot3D({ zone }) {
   const depth = 1.25;
   const baySpacing = (zone.width - 0.35) / zone.slots;
+  const rotY = zone.isEndTerminal ? zone.roadAngle + Math.PI / 2 : zone.roadAngle;
+  const gateLocalX = zone.isEndTerminal ? -depth / 2 - 0.05 : zone.sideSign > 0 ? -depth / 2 - 0.05 : depth / 2 + 0.05;
 
   return (
     <group>
       {/* Jalan Akses Masuk-Keluar menghubungkan Jalan Raya ke Parkiran Wisata */}
-      <group position={zone.driveMid} rotation={[0, zone.roadAngle, 0]}>
+      <group position={zone.driveMid} rotation={[0, rotY, 0]}>
         <mesh position={[0, 0.075, 0]} receiveShadow>
-          <boxGeometry args={[zone.driveLen, 0.09, 0.72]} />
-          <meshStandardMaterial color="#2d3340" roughness={0.85} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
+          <boxGeometry args={[zone.driveLen, 0.09, zone.isEndTerminal ? 2.55 : 0.72]} />
+          <meshStandardMaterial color="#3b475a" roughness={0.85} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
         </mesh>
       </group>
 
       {/* Pelataran Parkir Utama */}
-      <group position={zone.center} rotation={[0, zone.roadAngle, 0]}>
+      <group position={zone.center} rotation={[0, rotY, 0]}>
         <mesh position={[0, -0.02, 0]} receiveShadow>
           <boxGeometry args={[depth + 0.25, 0.24, zone.width + 0.25]} />
           <meshStandardMaterial color="#d2c8b6" roughness={0.95} />
@@ -103,7 +105,7 @@ function ConnectedParkingLot3D({ zone }) {
         })}
 
         {/* Palang Pintu Parkir Otomatis */}
-        <group position={[zone.sideSign > 0 ? -depth / 2 - 0.05 : depth / 2 + 0.05, 0.135, -zone.width / 2 + 0.2]}>
+        <group position={[gateLocalX, 0.135, -zone.width / 2 + 0.2]}>
           <mesh position={[0, 0.14, 0]} castShadow>
             <boxGeometry args={[0.1, 0.28, 0.1]} />
             <meshStandardMaterial color="#f97316" />
@@ -230,8 +232,8 @@ function SafariAnimals3D() {
 
 // 1. Taman Safari Indonesia — Gerbang Gading Ikonik + Savana Satwa + Istana Panda (di ujung Jl. Taman Safari)
 function TamanSafari3D({ onSelect }) {
-  const x = 15.8;
-  const z = 15.6;
+  const x = 40.0;
+  const z = 36.5;
   const y = getTerrainHeight(x, z);
   const dest = DESTINATIONS.find((d) => d.id === 1);
 
@@ -322,8 +324,8 @@ function TamanSafari3D({ onSelect }) {
 // 2. Cimory Dairyland Riverside
 function CimoryWindmillBarn3D({ onSelect }) {
   const bladesRef = useRef();
-  const x = 2.2;
-  const z = 1.6;
+  const x = 4.5;
+  const z = -4.8;
   const y = getTerrainHeight(x, z);
   const dest = DESTINATIONS.find((d) => d.id === 2);
 
@@ -394,8 +396,8 @@ function CimoryWindmillBarn3D({ onSelect }) {
 // 3. HeHa Waterfall Cisarua (cabang barat Jl. Taman Safari)
 function HehaWaterfall3D({ onSelect }) {
   const waterRef = useRef();
-  const x = 11.4;
-  const z = 9.4;
+  const x = 30.0;
+  const z = 22.8;
   const y = getTerrainHeight(x, z);
   const dest = DESTINATIONS.find((d) => d.id === 11);
 
@@ -450,8 +452,8 @@ function HehaWaterfall3D({ onSelect }) {
 
 // 4. Agrowisata Kebun Teh Gunung Mas
 function GunungMasTeaPark3D({ onSelect }) {
-  const x = 23.2;
-  const z = 8.4;
+  const x = 53.0;
+  const z = 13.5;
   const y = getTerrainHeight(x, z);
   const dest = DESTINATIONS.find((d) => d.id === 4);
 
@@ -496,8 +498,8 @@ function GunungMasTeaPark3D({ onSelect }) {
 
 // 5. Nicole's River Park
 function NicolesCastle3D({ onSelect }) {
-  const x = -2.8;
-  const z = 7.2;
+  const x = -7.0;
+  const z = 8.2;
   const y = getTerrainHeight(x, z);
   const dest = DESTINATIONS.find((d) => d.id === 6);
 
@@ -542,8 +544,8 @@ function NicolesCastle3D({ onSelect }) {
 
 // 6. The Ranch Cisarua
 function TheRanchPaddock3D({ onSelect }) {
-  const x = 10.8;
-  const z = -2.6;
+  const x = 29.5;
+  const z = -12.0;
   const y = getTerrainHeight(x, z);
   const dest = DESTINATIONS.find((d) => d.id === 17);
 
@@ -588,8 +590,8 @@ function TheRanchPaddock3D({ onSelect }) {
 
 // 7. Kopi Daong / Vimala Pine Cafe (di koridor Jl. Cikopo Selatan)
 function KopiDaongPineCafe3D({ onSelect }) {
-  const x = -8.4;
-  const z = 11.8;
+  const x = -23.5;
+  const z = 22.0;
   const y = getTerrainHeight(x, z);
   const dest = DESTINATIONS.find((d) => d.id === 3);
 
@@ -630,8 +632,8 @@ function KopiDaongPineCafe3D({ onSelect }) {
 
 // 8. Masjid Agung Harakatul Jannah + JPO Simpang Gadog (Landmark awal Street View Google Maps)
 function MasjidHarakatulJannah3D() {
-  const x = -9.2;
-  const z = 0.5;
+  const x = -22.0;
+  const z = -3.5;
   const y = getTerrainHeight(x, z);
 
   return (

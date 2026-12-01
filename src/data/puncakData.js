@@ -3,23 +3,23 @@
 // Orientasi Peta: Utara (-Z), Selatan (+Z), Barat (-X), Timur (+X)
 
 export function getTerrainHeight(x, z) {
-  // Medan datar di area Tol Jagorawi & Ciawi (x <= -12), menanjak mulus ke Cisarua -> Puncak Pass
-  const t = Math.max(0, Math.min(1, (x + 13) / 42));
-  const puncakSlope = t * t * (3 - 2 * t) * 4.1;
+  // Medan datar di area Tol Jagorawi & Ciawi (x <= -28), menanjak mulus ke Cisarua -> Puncak Pass
+  const t = Math.max(0, Math.min(1, (x + 28) / 98));
+  const puncakSlope = t * t * (3 - 2 * t) * 4.4;
 
   // Bukit Pelangi & Gunung Geulis (Bypass Utara)
-  const dxBP = x - (-5.2);
-  const dzBP = z - (-2.5);
-  const bukitPelangi = 0.95 * Math.exp(-(dxBP * dxBP + dzBP * dzBP) / 18.0);
+  const dxBP = x - (-12.0);
+  const dzBP = z - (-13.5);
+  const bukitPelangi = 1.0 * Math.exp(-(dxBP * dxBP + dzBP * dzBP) / 85.0);
 
   // Lereng Pegunungan Puncak Pass Selatan & Utara
-  const dxGP = x - 24.5;
-  const dzGP = z - 14.5;
-  const gunungSelatan = 2.2 * Math.exp(-(dxGP * dxGP + dzGP * dzGP) / 42.0);
+  const dxGP = x - 54.0;
+  const dzGP = z - 32.0;
+  const gunungSelatan = 2.4 * Math.exp(-(dxGP * dxGP + dzGP * dzGP) / 140.0);
 
-  const dxUtara = x - 21.0;
-  const dzUtara = z - (-9.0);
-  const bukitUtara = 1.9 * Math.exp(-(dxUtara * dxUtara + dzUtara * dzUtara) / 36.0);
+  const dxUtara = x - 44.0;
+  const dzUtara = z - (-24.0);
+  const bukitUtara = 2.1 * Math.exp(-(dxUtara * dxUtara + dzUtara * dzUtara) / 120.0);
 
   return Number((puncakSlope + bukitPelangi + gunungSelatan + bukitUtara).toFixed(3));
 }
@@ -37,30 +37,30 @@ export const CORRIDORS = [
     baseTravelMin: 42,
     characteristic: 'Arteri utama lebar dari Simpang Gadog menuju Cisarua hingga Puncak Pass; rawan antrean merging Gadog, Cikopo, Cilember, Simpang Hankam, Pasar Cisarua & Pertigaan Safari.',
     points: [
-      [-12.5, 0.05, 4.6], // 0. Simpang Gadog (Exit 47) & Masjid Agung Harakatul Jannah
-      [-8.8, 0.18, 4.8],  // 1. Vimala Hills / Simpang Jl. Cikopo Sel.
-      [-5.5, 0.35, 3.8],  // 2. Tikungan Pasir Angin & Jembatan Sungai
-      [-2.2, 0.58, 4.2],  // 3. MiniMania / Simpang Megamendung (Temu Bukit Pelangi)
-      [1.2, 0.85, 4.4],   // 4. Cimory Dairyland Riverside & Jl. Cijulang
-      [3.0, 1.05, 5.2],   // 5. Tikungan Sungai Cilember & Enchanting Valley
-      [4.5, 1.2, 5.0],    // 6. RM Pagi Sore / Jl. Adhijaksa
-      [6.0, 1.32, 4.2],   // 7. Simpang 4 Grand Ussu (Jl. Alt Cisarua & Jl. Hankam)
-      [9.5, 1.55, 3.0],   // 8. Royal Safari Garden & Pasar Cisarua + Jl. Siliwangi
-      [14.8, 2.05, 4.0],  // 9. Pertigaan Taman Safari (RS Paru & The Rizen)
-      [20.0, 2.55, 4.6],  // 10. The Jayakarta / KFC Tugu Puncak (Jl. Gandamanah)
-      [24.5, 3.05, 5.2],  // 11. Rest Area Gunung Mas & Riung Gunung
-      [28.6, 3.65, 6.2],  // 12. Kelokan Hairpin Puncak Pass
-      [28.2, 3.95, 9.2],  // 13. Tanjakan Puncak Pass
-      [31.5, 4.25, 10.8], // 14. Puncak Pass Bogor–Cianjur
+      [-28.0, 0.05, 2.0],  // 0. Simpang Gadog (Exit 47) & Masjid Agung Harakatul Jannah
+      [-20.0, 0.20, 3.0],  // 1. Vimala Hills / Simpang Jl. Cikopo Sel.
+      [-12.0, 0.40, 0.5],  // 2. Tikungan Pasir Angin & Jembatan Sungai
+      [-4.0, 0.65, 1.5],   // 3. MiniMania / Simpang Megamendung (Temu Bukit Pelangi)
+      [4.5, 0.92, 2.5],    // 4. Cimory Dairyland Riverside & Jl. Cijulang
+      [9.5, 1.12, 4.0],    // 5. Tikungan Sungai Cilember & Enchanting Valley
+      [14.0, 1.25, 4.0],   // 6. RM Pagi Sore / Jl. Adhijaksa
+      [18.5, 1.40, 2.0],   // 7. Simpang 4 Grand Ussu (Jl. Alt Cisarua & Jl. Hankam)
+      [26.5, 1.65, 0.0],   // 8. Royal Safari Garden & Pasar Cisarua + Jl. Siliwangi
+      [36.5, 2.15, 2.0],   // 9. Pertigaan Taman Safari (RS Paru & The Rizen)
+      [46.5, 2.65, 3.5],   // 10. The Jayakarta / KFC Tugu Puncak (Jl. Gandamanah)
+      [55.5, 3.15, 5.5],   // 11. Rest Area Gunung Mas & Riung Gunung
+      [62.5, 3.65, 8.0],   // 12. Kelokan Hairpin Puncak Pass
+      [66.0, 4.05, 15.0],  // 13. Tanjakan Puncak Pass
+      [71.5, 4.35, 19.0],  // 14. Puncak Pass Bogor–Cianjur
     ],
     landmarks: [
-      { name: 'Simpang Gadog & Harakatul Jannah', pos: [-12.5, 1.6, 4.6], isGadog: true },
-      { name: 'Pasir Angin', pos: [-5.5, 1.6, 3.3] },
-      { name: 'Megamendung / Cimory', pos: [1.2, 1.9, 4.4] },
-      { name: 'Simpang Grand Ussu / Hankam', pos: [6.0, 2.4, 4.2] },
-      { name: 'Pasar Cisarua', pos: [9.5, 2.7, 3.0] },
-      { name: 'Pertigaan Taman Safari', pos: [14.8, 3.1, 4.0] },
-      { name: 'Gunung Mas & Puncak Pass', pos: [26.5, 4.4, 6.2] },
+      { name: 'Simpang Gadog & Harakatul Jannah', pos: [-28.0, 1.6, 2.0], isGadog: true },
+      { name: 'Pasir Angin', pos: [-12.0, 1.6, 0.5] },
+      { name: 'Megamendung / Cimory', pos: [4.5, 1.9, 2.5] },
+      { name: 'Simpang Grand Ussu / Hankam', pos: [18.5, 2.4, 2.0] },
+      { name: 'Pasar Cisarua', pos: [26.5, 2.7, 0.0] },
+      { name: 'Pertigaan Taman Safari', pos: [36.5, 3.1, 2.0] },
+      { name: 'Gunung Mas & Puncak Pass', pos: [60.0, 4.4, 7.5] },
     ],
   },
   {
@@ -76,18 +76,17 @@ export const CORRIDORS = [
     baseTravelMin: 20,
     characteristic: 'Ruas bebas hambatan Tol Jagorawi hingga Tol Bocimi yang menyempit di Exit 47 Simpang Gadog.',
     points: [
-      [-18.2, 0.0, -17.5], // Arah Jakarta / Sentul Utara
-      [-17.8, 0.0, -10.5], // Exit Sentul Selatan
-      [-17.5, 0.0, -4.5],  // Exit 42 Bogor Selatan / Katulampa
-      [-16.2, 0.0, 1.2],   // Rest Area KM 45A & Gerbang Tol Ciawi
-      [-12.5, 0.05, 4.6],  // Exit 47 Simpang Gadog
-      [-13.5, 0.0, 11.5],  // Exit 48 Ciawi / Lanjut Tol Bocimi (Sukabumi)
+      [-38.5, 0.0, -26.0], // Gerbang Tol Sentul Selatan (Batas Utara)
+      [-37.0, 0.0, -14.0], // Exit 42 Bogor Selatan / Katulampa
+      [-35.5, 0.0, -4.0],  // Rest Area KM 45A & Gerbang Tol Ciawi
+      [-28.0, 0.05, 2.0],  // Exit 47 Simpang Gadog
+      [-31.0, 0.0, 20.5],  // Exit 48 Ciawi / Arah Tol Bocimi (Batas Selatan)
     ],
     landmarks: [
-      { name: 'Exit Sentul Selatan', pos: [-17.8, 1.2, -10.5] },
-      { name: 'Exit 42 Katulampa', pos: [-17.5, 1.2, -4.5] },
-      { name: 'GT Ciawi / KM 45A', pos: [-16.2, 1.5, 1.2] },
-      { name: 'Tol Bocimi (Exit 48)', pos: [-13.5, 1.2, 11.0] },
+      { name: 'Exit Sentul Selatan', pos: [-38.5, 1.2, -25.0] },
+      { name: 'Exit 42 Katulampa', pos: [-37.0, 1.2, -14.0] },
+      { name: 'GT Ciawi / KM 45A', pos: [-35.5, 1.5, -4.0] },
+      { name: 'Tol Bocimi (Exit 48)', pos: [-31.0, 1.2, 19.5] },
     ],
   },
   {
@@ -102,14 +101,14 @@ export const CORRIDORS = [
     baseTravelMin: 32,
     characteristic: 'Koridor alternatif utara melewati Gunung Geulis & Bukit Pelangi untuk mem-bypass GT Ciawi dan Simpang Gadog.',
     points: [
-      [-17.8, 0.0, -10.5], // Exit Sentul Selatan
-      [-11.5, 0.55, -7.2], // Gunung Geulis / Lembur
-      [-5.2, 1.25, -2.5],  // Bukit Pelangi (Rainbow Hills)
-      [-2.2, 0.58, 4.2],   // Tembus Simpang Megamendung
+      [-38.5, 0.0, -26.0],  // Exit Sentul Selatan
+      [-25.5, 0.58, -21.0], // Gunung Geulis / Lembur
+      [-12.0, 1.25, -13.5], // Bukit Pelangi (Rainbow Hills)
+      [-4.0, 0.65, 1.5],    // Tembus Simpang Megamendung
     ],
     landmarks: [
-      { name: 'Gunung Geulis', pos: [-11.5, 1.6, -7.2] },
-      { name: 'Bukit Pelangi', pos: [-5.2, 2.2, -2.5] },
+      { name: 'Gunung Geulis', pos: [-25.5, 1.6, -21.0] },
+      { name: 'Bukit Pelangi', pos: [-12.0, 2.2, -13.5] },
     ],
   },
   {
@@ -124,12 +123,12 @@ export const CORRIDORS = [
     baseTravelMin: 18,
     characteristic: 'Arus arteri lebar dari Kota Bogor / Tajur & Jl. Raya Cibadak yang bertemu di Simpang Gadog.',
     points: [
-      [-23.0, 0.0, 5.5],  // Tajur / Boxies 123
-      [-17.5, 0.02, 5.4], // Simpang Ciawi / Cibadak
-      [-12.5, 0.05, 4.6], // Simpang Gadog / Harakatul Jannah
+      [-46.0, 0.0, 6.0],  // Tajur / Boxies 123 (Batas Barat)
+      [-36.5, 0.02, 4.0], // Simpang Ciawi / Cibadak
+      [-28.0, 0.05, 2.0], // Simpang Gadog / Harakatul Jannah
     ],
     landmarks: [
-      { name: 'Jl. Raya Tajur / Ciawi', pos: [-20.5, 1.1, 5.5] },
+      { name: 'Jl. Raya Tajur / Ciawi', pos: [-41.5, 1.1, 5.2] },
     ],
   },
   {
@@ -144,14 +143,14 @@ export const CORRIDORS = [
     baseTravelMin: 14,
     characteristic: 'Jalan kolektor lebar 3,3 km menuju Taman Safari Indonesia melewati Seruni, The Lake House & Simpang HeHa Waterfall.',
     points: [
-      [14.8, 2.05, 4.0],  // Pertigaan Taman Safari (RS Paru & The Rizen)
-      [15.3, 2.25, 6.3],  // Barracks Cafe & Jl. Surya Kencana / Seruni
-      [15.2, 2.45, 8.9],  // The Lake House & Simpang HeHa Waterfall
-      [16.0, 2.75, 11.8], // Gerbang Taman Safari Indonesia & Safari Resort
+      [36.5, 2.15, 2.0],  // Pertigaan Taman Safari (RS Paru & The Rizen)
+      [37.5, 2.35, 10.5], // Barracks Cafe & Jl. Surya Kencana / Seruni
+      [37.0, 2.55, 19.0], // The Lake House & Simpang HeHa Waterfall
+      [39.0, 2.85, 29.5], // Gerbang Taman Safari Indonesia & Safari Resort
     ],
     landmarks: [
-      { name: 'Jl. Taman Safari', pos: [15.4, 3.0, 6.8] },
-      { name: 'Taman Safari Indonesia', pos: [16.0, 3.6, 11.8] },
+      { name: 'Jl. Taman Safari', pos: [37.0, 3.0, 14.5] },
+      { name: 'Taman Safari Indonesia', pos: [39.0, 3.6, 29.5] },
     ],
   },
   {
@@ -166,15 +165,15 @@ export const CORRIDORS = [
     baseTravelMin: 26,
     characteristic: 'Koridor kolektor selatan yang menghubungkan Gadog ke Grand Ussu lewat Jl. Cikopo Selatan & Jl. Alternatif Cisarua (lewati macet Megamendung & Cilember).',
     points: [
-      [-12.5, 0.05, 4.6], // Simpang Harakatul Jannah / Gadog
-      [-9.0, 0.22, 8.2],  // Vimala Hills & Pullman Ciawi
-      [-2.2, 0.6, 9.2],   // Cikopo Selatan / Cidokom
-      [3.2, 1.1, 8.2],    // Jl. Lembah Nyiur
-      [6.0, 1.32, 4.2],   // Tembus Simpang 4 Grand Ussu / Jl. Alt Cisarua
+      [-28.0, 0.05, 2.0],  // Simpang Harakatul Jannah / Gadog
+      [-20.0, 0.25, 16.0], // Vimala Hills & Pullman Ciawi
+      [-4.0, 0.65, 20.0],  // Cikopo Selatan / Cidokom
+      [10.5, 1.15, 16.0],  // Jl. Lembah Nyiur
+      [18.5, 1.40, 2.0],   // Tembus Simpang 4 Grand Ussu / Jl. Alt Cisarua
     ],
     landmarks: [
-      { name: 'Jl. Cikopo Selatan', pos: [-5.5, 1.2, 9.0] },
-      { name: 'Jl. Alternatif Cisarua', pos: [3.5, 1.8, 7.6] },
+      { name: 'Jl. Cikopo Selatan', pos: [-11.5, 1.2, 18.5] },
+      { name: 'Jl. Alternatif Cisarua', pos: [10.5, 1.8, 16.0] },
     ],
   },
   {
@@ -189,13 +188,14 @@ export const CORRIDORS = [
     baseTravelMin: 16,
     characteristic: 'Lingkar kolektor utara Cisarua yang memutar melewati Jogjogan & Curug Cilember untuk menghindari kepadatan sekitar Grand Ussu.',
     points: [
-      [4.5, 1.2, 5.0],   // RM Pagi Sore / Jl. Adhijaksa
-      [4.2, 1.4, 1.4],   // Jogjogan / Masjid Al-Hidayah
-      [8.0, 1.65, 0.2],  // Curug Cilember / Jl. Ptp
-      [6.0, 1.32, 4.2],  // Simpang Jl. Hankam / Grand Ussu
+      [14.0, 1.25, 4.0],   // RM Pagi Sore / Jl. Adhijaksa
+      [11.0, 1.45, -8.5],  // Jogjogan / Masjid Al-Hidayah
+      [19.0, 1.70, -16.5], // Curug Cilember / Jl. Ptp
+      [26.0, 1.55, -8.0],  // Simpang Atas Jl. Hankam
+      [18.5, 1.40, 2.0],   // Simpang Jl. Hankam / Grand Ussu
     ],
     landmarks: [
-      { name: 'Jl. Hankam / Cilember', pos: [6.8, 2.1, 0.6] },
+      { name: 'Jl. Hankam / Cilember', pos: [19.0, 2.1, -15.5] },
     ],
   },
 ];
@@ -207,10 +207,11 @@ export const SIDE_JUNCTIONS = [
     name: 'Koneksi Exit 42 Katulampa – Gunung Geulis',
     shortName: 'Exit 42 → Gn. Geulis',
     points: [
-      [-17.5, -4.5],
-      [-11.5, -7.2],
+      [-37.0, -14.0],
+      [-31.5, -17.8],
+      [-25.5, -21.0],
     ],
-    width: 0.72,
+    width: 1.02,
     severity: 'Sedang',
     cause: 'Jalur pengumpan dari Exit 42 Tol Jagorawi (Bogor Selatan) menuju koridor Bukit Pelangi.',
   },
@@ -219,10 +220,11 @@ export const SIDE_JUNCTIONS = [
     name: 'Penghubung Bukit Pelangi – Pasir Angin Pas',
     shortName: 'Bukit Pelangi ↔ Pasir Angin',
     points: [
-      [-5.2, -2.5],
-      [-5.5, 3.3],
+      [-12.0, -13.5],
+      [-12.2, -6.5],
+      [-12.0, 0.5],
     ],
-    width: 0.74,
+    width: 1.04,
     severity: 'Tinggi',
     cause: 'Turunan curam & tikungan tajam Pasir Angin yang menyambungkan Bukit Pelangi ke jembatan Jl. Raya Puncak.',
   },
@@ -231,11 +233,11 @@ export const SIDE_JUNCTIONS = [
     name: 'Penghubung Jl. Cijulang – Jl. Kopo ↔ Cikopo Sel.',
     shortName: 'Jl. Cijulang / Kopo ↔ Cikopo',
     points: [
-      [1.2, 4.4],
-      [-0.5, 6.8],
-      [-2.2, 9.2],
+      [4.5, 2.5],
+      [0.5, 11.5],
+      [-4.0, 20.0],
     ],
-    width: 0.66,
+    width: 0.98,
     severity: 'Sedang',
     cause: 'Jalan penghubung tengah antara Cimory/MiniMania dengan koridor Jl. Cikopo Selatan.',
   },
@@ -244,10 +246,11 @@ export const SIDE_JUNCTIONS = [
     name: 'Simpang 4 Grand Ussu (Jl. Alt Cisarua ↔ Jl. Hankam)',
     shortName: 'Simpang 4 Grand Ussu',
     points: [
-      [6.0, 4.2],
-      [7.8, 2.4],
+      [18.5, 2.0],
+      [22.2, -3.0],
+      [26.0, -8.0],
     ],
-    width: 0.72,
+    width: 1.02,
     severity: 'Sangat Tinggi',
     cause: 'Pertemuan arus Bypass Selatan (Alt Cisarua), Lingkar Utara (Jl. Hankam) & angkot di depan Grand Ussu.',
   },
@@ -256,11 +259,11 @@ export const SIDE_JUNCTIONS = [
     name: 'Pasar Cisarua – Jl. Siliwangi & Jl. Citra',
     shortName: 'Ps. Cisarua / Jl. Siliwangi',
     points: [
-      [9.5, 3.0],
-      [11.4, 0.8],
-      [14.2, 1.4],
+      [26.5, 0.0],
+      [31.5, -5.5],
+      [36.5, 2.0],
     ],
-    width: 0.72,
+    width: 1.02,
     severity: 'Sangat Tinggi',
     cause: 'Pasar tumpah Cisarua, angkot biru ngetem, akses Royal Safari Garden & Jl. Siliwangi – Jl. Citra.',
   },
@@ -269,11 +272,11 @@ export const SIDE_JUNCTIONS = [
     name: 'Koridor Jl. Citeko (Pasar Cisarua ↔ Jl. Taman Safari)',
     shortName: 'Jl. Citeko ↔ Safari',
     points: [
-      [9.5, 3.0],
-      [10.2, 7.6],
-      [14.8, 8.6],
+      [26.5, 0.0],
+      [29.2, 13.5],
+      [37.0, 19.0],
     ],
-    width: 0.7,
+    width: 1.02,
     severity: 'Tinggi',
     cause: 'Jalur lebar selatan Pasar Cisarua melewati Citeko Hills menuju HeHa Waterfall & Jl. Taman Safari.',
   },
@@ -282,11 +285,11 @@ export const SIDE_JUNCTIONS = [
     name: 'Jl. Gandamanah & Sukamaju 1 (Jayakarta ↔ Timur Safari)',
     shortName: 'Jl. Gandamanah ↔ Safari',
     points: [
-      [20.0, 4.6],
-      [18.8, 8.4],
-      [16.0, 11.8],
+      [46.5, 3.5],
+      [44.2, 16.5],
+      [38.0, 24.5],
     ],
-    width: 0.68,
+    width: 0.98,
     severity: 'Sedang',
     cause: 'Jalan kolektor timur dari The Jayakarta / KFC Tugu Puncak menuju area kebun teh & Taman Safari.',
   },
@@ -295,11 +298,11 @@ export const SIDE_JUNCTIONS = [
     name: 'Pintas Utara Jl. Kp. Neglasari (Gunung Mas ↔ Puncak Pass)',
     shortName: 'Jl. Kp. Neglasari',
     points: [
-      [24.5, 5.2],
-      [26.2, 2.2],
-      [29.8, 9.8],
+      [55.5, 5.5],
+      [62.0, -3.0],
+      [71.5, 19.0],
     ],
-    width: 0.66,
+    width: 0.98,
     severity: 'Sedang',
     cause: 'Jalur alternatif lereng utara Gunung Mas menuju Puncak Pass & akses Telaga Saat.',
   },
@@ -310,29 +313,29 @@ export const BOTTLENECKS = [
   {
     id: 'gadog',
     title: 'Simpang Gadog & Masjid Harakatul Jannah',
-    pos: [-12.5, 0.2, 4.6],
-    causeBusy: 'Merging Tol Jagorawi + Arteri Ciawi menyempit + gate buka-tutup One-Way.',
+    pos: [-28.0, 0.2, 2.0],
+    causeBusy: 'Merging Tol Jagorawi + Arteri Ciawi menyempit + APILL & gate buka-tutup One-Way.',
     causeClear: 'Arus keluar Tol Jagorawi di Simpang Gadog terpantau lancar.',
   },
   {
     id: 'cimory-cilember',
     title: 'Cimory Riverside – Tikungan Cilember',
-    pos: [2.2, 0.95, 5.4],
+    pos: [7.0, 0.95, 3.2],
     causeBusy: 'Antrean parkir Cimory Dairyland + tikungan S jembatan Cilember & akses Enchanting Valley.',
     causeClear: 'Lintasan Cimory & jembatan Cilember mengalir lancar.',
   },
   {
     id: 'hankam-pasar',
     title: 'Simpang Grand Ussu – Pasar Cisarua (Terparah)',
-    pos: [7.8, 1.45, 3.6],
-    causeBusy: 'Simpang 4 Alt Cisarua/Jl. Hankam + aktivitas Pasar Cisarua, angkot biru ngetem & Jl. Siliwangi.',
+    pos: [22.5, 1.45, 1.0],
+    causeBusy: 'Simpang 4 APILL Grand Ussu/Jl. Hankam + aktivitas Pasar Cisarua, angkot biru ngetem & Jl. Siliwangi.',
     causeClear: 'Simpang Grand Ussu & Pasar Cisarua relatif lancar tanpa antrean panjang.',
   },
   {
     id: 'pertigaan-safari',
     title: 'Pertigaan Taman Safari (RS Paru / The Rizen)',
-    pos: [14.8, 2.05, 4.0],
-    causeBusy: 'Kendaraan belok kanan masuk Jl. Taman Safari (3,3 km) memotong arus turun Puncak Pass.',
+    pos: [36.5, 2.15, 2.0],
+    causeBusy: 'Fase lampu merah Pertigaan Safari + kendaraan belok kanan ke Jl. Taman Safari memotong arus turun.',
     causeClear: 'Belokan menuju Jl. Taman Safari terpantau lancar.',
   },
 ];
@@ -581,7 +584,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: false,
     partner_promo: null,
-    pos3D: [16.0, 2.75, 12.6],
+    pos3D: [40.0, 2.85, 36.5],
     desc: 'Tujuan akhir Jl. Kapten Harun Kabir (3,3 km dari Pertigaan RS Paru); antrean gerbang masuk sering mengular.',
   },
   {
@@ -595,7 +598,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: true,
     partner_promo: 'Diskon 15% Paket Keluarga & Parkir Prioritas via PuncakPintar',
-    pos3D: [1.2, 0.85, 6.8],
+    pos3D: [4.5, 0.92, -4.8],
     desc: 'Area makan tepi sungai sebelum tikungan Cilember & Cimory Forest Walk.',
   },
   {
@@ -609,7 +612,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: true,
     partner_promo: 'Gratis Pisang Goreng + Kopi Susu saat tunggu jadwal One-Way',
-    pos3D: [-8.6, 0.25, 10.6],
+    pos3D: [-23.5, 0.25, 22.0],
     desc: 'Area singgah strategis di koridor Jl. Cikopo Selatan dekat Simpang Gadog.',
   },
   {
@@ -623,7 +626,7 @@ export const DESTINATIONS = [
     weather_safe_rain: false,
     is_partner: false,
     partner_promo: null,
-    pos3D: [24.2, 3.05, 2.3],
+    pos3D: [53.0, 3.15, 13.5],
     desc: 'Hamparan kebun teh luas sebelum tanjakan hairpin Puncak Pass.',
   },
   {
@@ -637,7 +640,7 @@ export const DESTINATIONS = [
     weather_safe_rain: false,
     is_partner: false,
     partner_promo: null,
-    pos3D: [2.8, 1.0, 4.9],
+    pos3D: [9.5, 1.12, 4.0],
     desc: 'Wahana air dan permainan anak di koridor Cisarua bawah.',
   },
   {
@@ -651,7 +654,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: true,
     partner_promo: 'Voucher Minuman Hangat untuk Pemegang QR PuncakPintar',
-    pos3D: [-2.2, 0.65, 6.6],
+    pos3D: [-7.0, 0.65, 8.2],
     desc: 'Mini zoo & spot tematik di Simpang Megamendung.',
   },
   {
@@ -665,7 +668,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: true,
     partner_promo: 'Cashback 10% Tenant Kuliner untuk Transit Exit Sentul Selatan',
-    pos3D: [-15.2, 0.1, -9.5],
+    pos3D: [-34.0, 0.1, -24.5],
     desc: 'Tempat singgah strategis tepat setelah Exit Tol Sentul Selatan.',
   },
   {
@@ -679,7 +682,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: true,
     partner_promo: 'Late Check-in Promo + Teh Hangat Gratis saat Hujan',
-    pos3D: [-8.0, 0.85, -4.5],
+    pos3D: [-20.0, 0.85, -17.0],
     desc: 'Pemandangan bukit ala Eropa di Bypass Utara Bukit Pelangi.',
   },
   {
@@ -693,7 +696,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: false,
     partner_promo: null,
-    pos3D: [4.0, 1.15, 2.0],
+    pos3D: [10.0, 1.15, -2.5],
     desc: 'Restoran indoor hangat dengan area bermain anak sebelum Pasar Cisarua.',
   },
   {
@@ -707,7 +710,7 @@ export const DESTINATIONS = [
     weather_safe_rain: false,
     is_partner: false,
     partner_promo: null,
-    pos3D: [27.0, 3.6, 3.0],
+    pos3D: [62.0, 3.6, -2.5],
     desc: 'Titik nol Sungai Ciliwung dekat jalur pintas Jl. Kp. Neglasari.',
   },
   {
@@ -721,7 +724,7 @@ export const DESTINATIONS = [
     weather_safe_rain: false,
     is_partner: false,
     partner_promo: null,
-    pos3D: [11.4, 2.4, 9.2],
+    pos3D: [30.0, 2.55, 22.8],
     desc: 'Berada di simpang barat Jl. Taman Safari (dekat The Lake House & Citeko).',
   },
   {
@@ -735,7 +738,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: true,
     partner_promo: 'Paket Tunggu One-Way: Kopi + Snack Rp45rb',
-    pos3D: [14.0, 1.9, 1.8],
+    pos3D: [34.0, 1.9, -4.0],
     desc: 'Kafe tenang di utara RS Paru Cisarua.',
   },
   {
@@ -749,7 +752,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: true,
     partner_promo: 'Diskon 20% Day-Use Villa untuk Keluarga',
-    pos3D: [-6.0, 1.0, -3.5],
+    pos3D: [-16.0, 1.0, -15.5],
     desc: 'Alternatif transit nyaman di koridor Sentul–Bukit Pelangi.',
   },
   {
@@ -763,7 +766,7 @@ export const DESTINATIONS = [
     weather_safe_rain: false,
     is_partner: false,
     partner_promo: null,
-    pos3D: [-1.0, 0.7, 2.2],
+    pos3D: [-2.0, 0.7, -3.5],
     desc: 'Peternakan mini interaktif favorit anak-anak di Megamendung.',
   },
   {
@@ -777,7 +780,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: false,
     partner_promo: null,
-    pos3D: [29.2, 4.2, 8.2],
+    pos3D: [67.0, 4.2, 13.5],
     desc: 'Pemandangan lembah Puncak Pass di ujung tanjakan hairpin.',
   },
   {
@@ -791,7 +794,7 @@ export const DESTINATIONS = [
     weather_safe_rain: false,
     is_partner: false,
     partner_promo: null,
-    pos3D: [10.4, 1.65, 1.0],
+    pos3D: [29.5, 1.65, -12.0],
     desc: 'Berkuda santai dan taman bunga ramah anak di sisi utara Pasar Cisarua.',
   },
   {
@@ -805,7 +808,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: false,
     partner_promo: null,
-    pos3D: [-3.5, 1.0, 0.2],
+    pos3D: [-8.0, 1.0, -7.5],
     desc: 'Spot kabut tenang di Bukit Pelangi.',
   },
   {
@@ -819,7 +822,7 @@ export const DESTINATIONS = [
     weather_safe_rain: true,
     is_partner: true,
     partner_promo: 'Paket Makan Siang + Animal Show Hemat 15%',
-    pos3D: [9.5, 1.55, 1.5],
+    pos3D: [26.0, 1.55, -4.5],
     desc: 'Area edukasi satwa & kuliner keluarga tepat di utara Pasar Cisarua.',
   },
 ];
