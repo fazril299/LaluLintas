@@ -584,7 +584,7 @@ export function GlobalTrafficSimulation({
       let reason = 'Melaju lancar sesuai rambu APILL';
       let forceBraking = false;
 
-      // 1) Patuhi Lampu Merah / Kuning di 5 Simpang APILL
+      // 1) Patuhi Lampu Merah / Kuning di 3 Simpang APILL
       const sigStop = checkVehicleTrafficSignal(ag, t, simStage, isCisaruaMacet);
       if (sigStop?.mustStop) {
         if (sigStop.dist < 4.9) {

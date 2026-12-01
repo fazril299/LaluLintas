@@ -1,14 +1,14 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getTerrainHeight } from '../data/puncakData';
-import { getSignalState, TRAFFIC_SIGNALS } from '../utils/trafficSignals';
+import { getSignalLayouts, getSignalState, TRAFFIC_SIGNALS } from '../utils/trafficSignals';
 
-const POLE_GEO = new THREE.CylinderGeometry(0.06, 0.08, 2.45, 8);
-const ARM_GEO = new THREE.BoxGeometry(2.2, 0.095, 0.095);
-const HEAD_BOX_GEO = new THREE.BoxGeometry(0.36, 0.92, 0.28);
-const LENS_GEO = new THREE.CylinderGeometry(0.105, 0.105, 0.31, 12);
-const BASE_PAD_GEO = new THREE.BoxGeometry(0.42, 0.16, 0.42);
+const POLE_GEO = new THREE.CylinderGeometry(0.04, 0.055, 1.54, 8);
+const ARM_GEO = new THREE.BoxGeometry(1.0, 0.06, 0.06);
+const HEAD_BOX_GEO = new THREE.BoxGeometry(0.24, 0.58, 0.18);
+const LENS_GEO = new THREE.CylinderGeometry(0.064, 0.064, 0.05, 12);
+const VISOR_GEO = new THREE.BoxGeometry(0.17, 0.025, 0.08);
+const BASE_PAD_GEO = new THREE.BoxGeometry(0.26, 0.1, 0.26);
 
 const POLE_MAT = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.55 });
 const HEAD_BOX_MAT = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.45 });
@@ -19,44 +19,18 @@ const RED_ON_COL = new THREE.Color('#ef4444');
 const YELLOW_ON_COL = new THREE.Color('#facc15');
 const GREEN_ON_COL = new THREE.Color('#22c55e');
 
-// Garis berhenti (Stop-Line) putih tegas di atas aspal sebelum persimpangan APILL
-const STOP_LINES = [
-  { x: -33.0, z: 2.8, rotY: 1.55, w: 4.3 },    // Gadog dari Barat / Tajur
-  { x: -23.5, z: 2.6, rotY: 1.5, w: 4.3 },     // Gadog dari Cisarua turun
-  { x: -31.8, z: -1.5, rotY: 0.72, w: 4.1 },   // GT Ciawi menuju Gadog
-  { x: -8.6, z: 1.0, rotY: 1.72, w: 4.3 },     // Megamendung Barat
-  { x: -8.0, z: -4.2, rotY: 0.65, w: 2.8 },    // Bukit Pelangi menuju Megamendung
-  { x: 14.0, z: 3.8, rotY: 1.35, w: 4.3 },     // Grand Ussu Barat
-  { x: 14.2, z: 9.8, rotY: 0.58, w: 2.8 },     // Cikopo menuju Grand Ussu
-  { x: 22.0, z: 0.9, rotY: 1.45, w: 4.3 },     // Pasar Cisarua Barat
-  { x: 31.2, z: 0.8, rotY: 1.72, w: 4.3 },     // Pasar Cisarua Timur
-  { x: 32.0, z: 1.2, rotY: 1.72, w: 4.3 },     // Pertigaan Safari Barat
-  { x: 37.2, z: 7.2, rotY: 0.12, w: 2.8 },     // Jl. Taman Safari keluar ke Arteri
-];
-
 export function TrafficSignals3D({ simStage = 'auto', isMacet = false, onSignalsUpdate }) {
   const hudTimerRef = useRef(0);
 
-  const signalHeads = useMemo(() => {
-    const items = [];
-    TRAFFIC_SIGNALS.forEach((sig) => {
-      sig.poles.forEach((pole, pIdx) => {
-        const px = sig.pos[0] + pole.offset[0];
-        const pz = sig.pos[1] + pole.offset[1];
-        const py = getTerrainHeight(px, pz) + 0.15;
-        items.push({
-          key: `${sig.id}-${pIdx}`,
-          sigId: sig.id,
-          group: pole.group,
-          pos: [px, py, pz],
-          rotY: pole.rotY,
-          redMat: new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#ef4444', emissiveIntensity: 0.2 }),
-          yellowMat: new THREE.MeshStandardMaterial({ color: '#facc15', emissive: '#facc15', emissiveIntensity: 0.2 }),
-          greenMat: new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#22c55e', emissiveIntensity: 0.2 }),
-        });
-      });
-    });
-    return items;
+  const { signalHeads, stopLines } = useMemo(() => {
+    const layout = getSignalLayouts();
+    const heads = layout.poles.map((pole) => ({
+      ...pole,
+      redMat: new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#ef4444', emissiveIntensity: 0.2 }),
+      yellowMat: new THREE.MeshStandardMaterial({ color: '#facc15', emissive: '#facc15', emissiveIntensity: 0.2 }),
+      greenMat: new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#22c55e', emissiveIntensity: 0.2 }),
+    }));
+    return { signalHeads: heads, stopLines: layout.stopLines };
   }, []);
 
   useFrame((state, delta) => {
@@ -106,29 +80,39 @@ export function TrafficSignals3D({ simStage = 'auto', isMacet = false, onSignals
 
   return (
     <group>
-      {/* Garis berhenti putih tegas di jalan sebelum simpang bersinyal */}
-      {STOP_LINES.map((sl, idx) => {
-        const y = getTerrainHeight(sl.x, sl.z) + 0.163;
-        return (
-          <mesh key={`sl-${idx}`} position={[sl.x, y, sl.z]} rotation={[0, sl.rotY, 0]} userData={{ skipCartoonInk: true }}>
-            <boxGeometry args={[sl.w, 0.014, 0.28]} />
-            <meshBasicMaterial color="#f8fafc" />
-          </mesh>
-        );
-      })}
+      {/* Garis berhenti putih tegas di lajur kendaraan sebelum simpang bersinyal */}
+      {stopLines.map((sl) => (
+        <mesh key={sl.key} position={[sl.x, sl.y, sl.z]} rotation={[0, sl.rotY, 0]} userData={{ skipCartoonInk: true }}>
+          <boxGeometry args={[sl.w, 0.014, 0.28]} />
+          <meshBasicMaterial color="#f8fafc" />
+        </mesh>
+      ))}
 
-      {/* Tiang APILL 3D terlihat dari segala sudut */}
+      {/* Tiang APILL 3D tegak di tepi trotoar & menghadap arus kendaraan datang */}
       {signalHeads.map((head) => (
         <group key={head.key} position={head.pos} rotation={[0, head.rotY, 0]}>
-          <mesh geometry={BASE_PAD_GEO} material={BASE_PAD_MAT} position={[0, 0.08, 0]} />
-          <mesh geometry={POLE_GEO} material={POLE_MAT} position={[0, 1.22, 0]} castShadow />
-          <mesh geometry={ARM_GEO} material={POLE_MAT} position={[1.0, 2.35, 0]} castShadow />
+          <mesh geometry={BASE_PAD_GEO} material={BASE_PAD_MAT} position={[0, 0.05, 0]} />
+          <mesh geometry={POLE_GEO} material={POLE_MAT} position={[0, 0.77, 0]} castShadow />
+          <mesh
+            geometry={ARM_GEO}
+            material={POLE_MAT}
+            position={[head.armReach * 0.54, 1.5, 0]}
+            scale={[head.armReach + 0.16, 1, 1]}
+            castShadow
+          />
 
-          <group position={[1.65, 2.05, 0]}>
+          <group position={[head.armReach, 1.26, 0]}>
             <mesh geometry={HEAD_BOX_GEO} material={HEAD_BOX_MAT} castShadow />
-            <mesh geometry={LENS_GEO} material={head.redMat} position={[0, 0.27, 0]} rotation={[Math.PI / 2, 0, 0]} />
-            <mesh geometry={LENS_GEO} material={head.yellowMat} position={[0, 0.0, 0]} rotation={[Math.PI / 2, 0, 0]} />
-            <mesh geometry={LENS_GEO} material={head.greenMat} position={[0, -0.27, 0]} rotation={[Math.PI / 2, 0, 0]} />
+            {[
+              { y: 0.17, mat: head.redMat },
+              { y: 0.0, mat: head.yellowMat },
+              { y: -0.17, mat: head.greenMat },
+            ].map((lens, idx) => (
+              <group key={idx} position={[0, lens.y, 0]}>
+                <mesh geometry={LENS_GEO} material={lens.mat} position={[0, 0, -0.085]} rotation={[Math.PI / 2, 0, 0]} />
+                <mesh geometry={VISOR_GEO} material={HEAD_BOX_MAT} position={[0, 0.065, -0.115]} />
+              </group>
+            ))}
           </group>
         </group>
       ))}

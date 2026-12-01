@@ -1,7 +1,12 @@
+import * as THREE from 'three';
+import { CORRIDORS, getTerrainHeight } from '../data/puncakData';
+import { getCorridorDim } from './roadNetwork';
+
 // Sistem Pengendali APILL / Lampu Lalu Lintas Terkoordinasi (Merah - Kuning - Hijau)
-// Setiap simpang utama memiliki 2 fase tegak lurus:
-// - Fase 'main': Koridor Arteri Puncak / Tol utama
-// - Fase 'cross': Jalan simpang / Bypass / Masuk Taman Safari
+// Ditempatkan hanya pada 3 simpul persimpangan kritis yang benar-benar membutuhkan pengaturan arus:
+// 1. Simpang Gadog (pertemuan Tol Jagorawi, Tajur/Ciawi, Cikopo & Arteri Puncak)
+// 2. Simpang 4 Grand Ussu (pertemuan Arteri Puncak, Alt Cisarua & Jl. Hankam)
+// 3. Pertigaan Taman Safari (pertemuan Arteri Puncak & Jl. Taman Safari)
 
 export const TRAFFIC_SIGNALS = [
   {
@@ -11,35 +16,17 @@ export const TRAFFIC_SIGNALS = [
     pos: [-28.0, 2.0],
     mainCorridors: [1],
     crossCorridors: [2, 4, 6],
-    greenMainSec: 9.5,
-    greenCrossSec: 6.5,
+    greenMainSec: 12.0,
+    greenCrossSec: 8.0,
     yellowSec: 2.0,
-    allRedSec: 0.8,
+    allRedSec: 1.0,
     offsetSec: 0,
-    stopDistMin: 3.8,
-    stopDistMax: 7.4,
-    poles: [
-      { offset: [-3.4, -3.4], rotY: 0.2, group: 'main' },
-      { offset: [3.4, 3.6], rotY: Math.PI + 0.1, group: 'cross' },
-    ],
-  },
-  {
-    id: 'sig-megamendung',
-    name: 'APILL Megamendung',
-    shortName: 'Megamendung',
-    pos: [-4.0, 1.5],
-    mainCorridors: [1],
-    crossCorridors: [3],
-    greenMainSec: 10.0,
-    greenCrossSec: 6.0,
-    yellowSec: 2.0,
-    allRedSec: 0.8,
-    offsetSec: 4.5,
-    stopDistMin: 3.6,
-    stopDistMax: 7.0,
-    poles: [
-      { offset: [-3.2, -3.0], rotY: 0.0, group: 'main' },
-      { offset: [2.8, -3.4], rotY: Math.PI * 0.65, group: 'cross' },
+    stopDistMin: 4.0,
+    stopDistMax: 7.5,
+    approaches: [
+      { corridorId: 1, dir: -1, group: 'main', stopDist: 4.8 },
+      { corridorId: 2, dir: 1, group: 'cross', stopDist: 5.0 },
+      { corridorId: 4, dir: 1, group: 'cross', stopDist: 4.8 },
     ],
   },
   {
@@ -49,35 +36,18 @@ export const TRAFFIC_SIGNALS = [
     pos: [18.5, 2.0],
     mainCorridors: [1],
     crossCorridors: [6, 7],
-    greenMainSec: 8.5,
-    greenCrossSec: 7.5,
+    greenMainSec: 13.0,
+    greenCrossSec: 7.0,
     yellowSec: 2.0,
-    allRedSec: 0.8,
+    allRedSec: 1.0,
     offsetSec: 8.0,
-    stopDistMin: 3.8,
+    stopDistMin: 4.0,
     stopDistMax: 7.4,
-    poles: [
-      { offset: [-3.5, 3.2], rotY: 0.05, group: 'main' },
-      { offset: [3.4, -3.2], rotY: Math.PI * 0.75, group: 'cross' },
-    ],
-  },
-  {
-    id: 'sig-pasar-cisarua',
-    name: 'APILL Pasar Cisarua',
-    shortName: 'Ps. Cisarua',
-    pos: [26.5, 0.0],
-    mainCorridors: [1],
-    crossCorridors: [],
-    greenMainSec: 8.5,
-    greenCrossSec: 6.5,
-    yellowSec: 2.0,
-    allRedSec: 0.8,
-    offsetSec: 12.5,
-    stopDistMin: 3.6,
-    stopDistMax: 7.2,
-    poles: [
-      { offset: [-3.4, -3.2], rotY: 0.0, group: 'main' },
-      { offset: [3.4, 3.2], rotY: Math.PI, group: 'cross' },
+    approaches: [
+      { corridorId: 1, dir: 1, group: 'main', stopDist: 4.6 },
+      { corridorId: 1, dir: -1, group: 'main', stopDist: 4.1 },
+      { corridorId: 6, dir: 1, group: 'cross', stopDist: 4.5 },
+      { corridorId: 7, dir: 1, group: 'cross', stopDist: 6.2 },
     ],
   },
   {
@@ -87,25 +57,125 @@ export const TRAFFIC_SIGNALS = [
     pos: [36.5, 2.0],
     mainCorridors: [1],
     crossCorridors: [5],
-    greenMainSec: 9.0,
-    greenCrossSec: 7.0,
+    greenMainSec: 14.0,
+    greenCrossSec: 6.0,
     yellowSec: 2.0,
-    allRedSec: 0.8,
-    offsetSec: 2.5,
-    stopDistMin: 3.8,
-    stopDistMax: 7.2,
-    poles: [
-      { offset: [-3.5, -3.2], rotY: 0.0, group: 'main' },
-      { offset: [3.2, 3.6], rotY: -Math.PI * 0.5, group: 'cross' },
+    allRedSec: 1.0,
+    offsetSec: 15.0,
+    stopDistMin: 4.0,
+    stopDistMax: 7.4,
+    approaches: [
+      { corridorId: 1, dir: 1, group: 'main', stopDist: 4.6 },
+      { corridorId: 1, dir: -1, group: 'main', stopDist: 4.6 },
+      { corridorId: 5, dir: -1, group: 'cross', stopDist: 4.4 },
     ],
   },
 ];
 
+let cachedSignalLayouts = null;
+
+// Hitung posisi tiang APILL, sudut rotY, panjang lengan, dan garis berhenti tepat mengikuti kurva jalan
+export function getSignalLayouts() {
+  if (cachedSignalLayouts) return cachedSignalLayouts;
+
+  const corridorMap = {};
+  CORRIDORS.forEach((c) => {
+    const curve = new THREE.CatmullRomCurve3(
+      c.points.map((p) => new THREE.Vector3(...p)),
+      false,
+      'centripetal',
+      0.5
+    );
+    corridorMap[c.id] = {
+      curve,
+      length: curve.getLength(),
+      dim: getCorridorDim(c),
+    };
+  });
+
+  const poles = [];
+  const stopLines = [];
+
+  TRAFFIC_SIGNALS.forEach((sig) => {
+    const [ix, iz] = sig.pos;
+
+    sig.approaches.forEach((app, idx) => {
+      const info = corridorMap[app.corridorId];
+      if (!info) return;
+
+      const { curve, length, dim } = info;
+      let bestU = 0;
+      let bestDist = Infinity;
+      const steps = 240;
+      for (let s = 0; s <= steps; s++) {
+        const u = s / steps;
+        const p = curve.getPointAt(u);
+        const d = Math.hypot(p.x - ix, p.z - iz);
+        if (d < bestDist) {
+          bestDist = d;
+          bestU = u;
+        }
+      }
+
+      const sInt = bestU * length;
+      const sStop = sInt - app.dir * app.stopDist;
+      const uStop = Math.max(0.015, Math.min(0.985, sStop / length));
+
+      const center = curve.getPointAt(uStop);
+      const baseTan = curve.getTangentAt(uStop).normalize();
+      const fwdXRaw = baseTan.x * app.dir;
+      const fwdZRaw = baseTan.z * app.dir;
+      const flen = Math.hypot(fwdXRaw, fwdZRaw) || 1;
+      const fx = fwdXRaw / flen;
+      const fz = fwdZRaw / flen;
+
+      // Vektor kanan searah lajur kendaraan (fwd x up)
+      const rx = -fz;
+      const rz = fx;
+
+      // rotY membuat +X (lengan tiang) mengarah ke kiri (masuk ke atas jalan) & -Z (lensa) menghadap kendaraan datang
+      const rotY = Math.atan2(fx, fz);
+
+      const laneCenterOffset = dim.halfW * 0.5;
+      const stopW = dim.halfW * 0.9;
+      const stopX = center.x + rx * laneCenterOffset;
+      const stopZ = center.z + rz * laneCenterOffset;
+
+      stopLines.push({
+        key: `${sig.id}-sl-${idx}`,
+        x: stopX,
+        z: stopZ,
+        y: getTerrainHeight(stopX, stopZ) + dim.markY + 0.004,
+        rotY,
+        w: stopW,
+      });
+
+      const curbOffset = dim.halfW + dim.curbW + 0.16;
+      const poleX = center.x + rx * curbOffset;
+      const poleZ = center.z + rz * curbOffset;
+      const poleY = getTerrainHeight(poleX, poleZ) + 0.145;
+      const armReach = Math.max(1.05, curbOffset - laneCenterOffset);
+
+      poles.push({
+        key: `${sig.id}-pole-${idx}`,
+        sigId: sig.id,
+        group: app.group,
+        pos: [poleX, poleY, poleZ],
+        rotY,
+        armReach,
+      });
+    });
+  });
+
+  cachedSignalLayouts = { poles, stopLines };
+  return cachedSignalLayouts;
+}
+
 // Hitung fase aktif (mainColor, crossColor, sisaDetik) pada waktu t simulasi
 export function getSignalState(sig, elapsedSec, simStage = 'auto', isMacet = false) {
-  // Saat 'cause_jam' atau macet berat, durasi hijau utama lebih ketat agar antrean merah memicu kepadatan realistis
-  const mainGreen = simStage === 'cause_jam' || isMacet ? Math.max(5.5, sig.greenMainSec - 3.0) : simStage === 'solution' ? sig.greenMainSec + 3.5 : sig.greenMainSec;
-  const crossGreen = simStage === 'cause_jam' || isMacet ? sig.greenCrossSec + 2.0 : sig.greenCrossSec;
+  // Saat 'cause_jam' atau macet berat, durasi hijau utama lebih ketat & fase simpang diperpanjang agar antrean terasa realistis
+  const mainGreen = simStage === 'cause_jam' || isMacet ? Math.max(6.0, sig.greenMainSec - 2.5) : simStage === 'solution' ? sig.greenMainSec + 3.0 : sig.greenMainSec;
+  const crossGreen = simStage === 'cause_jam' || isMacet ? sig.greenCrossSec + 1.5 : sig.greenCrossSec;
   const y = sig.yellowSec;
   const ar = sig.allRedSec;
 
