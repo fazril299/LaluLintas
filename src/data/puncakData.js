@@ -571,6 +571,33 @@ export function getOneWayForHour(hour, isWeekend = true) {
   );
 }
 
+// Konfigurasi terstruktur palang gerbang One-Way Simpang Gadog (di bahu jalan Koridor 1)
+export const GADOG_ONE_WAY_GATE_CONFIG = {
+  corridorId: 1,
+  curveU: 0.02,
+  sideSign: 1, // Bahu selatan (lajur naik arah Puncak di depan Pos Polisi Gadog)
+  curbMargin: 0.14,
+  armLength: 2.15,
+  armThick: 0.06,
+  stripes: 8,
+  postHeight: 0.62,
+  openAngle: Math.PI / 2.2,
+  closedAngle: 0,
+};
+
+export function getOneWayGateState(oneWay) {
+  const direction = oneWay?.direction || 'TWO_WAY';
+  const open = direction === 'TWO_WAY' || direction === 'UP';
+  const statusColor =
+    direction === 'UP' ? '#10b981' : direction === 'DOWN' ? '#ef4444' : '#f59e0b';
+
+  return {
+    direction,
+    open,
+    statusColor,
+  };
+}
+
 // Destinasi Cisarua–Puncak dengan pos3D mengikuti peta skala besar Google Maps
 export const DESTINATIONS = [
   {

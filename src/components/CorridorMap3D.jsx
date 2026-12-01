@@ -37,6 +37,7 @@ import { CartoonSceneStyler } from '../utils/toonStyle';
 import { AsphaltRoad3D, DioramaScenery3D } from './DioramaScenery3D';
 import { GlobalTrafficSimulation } from './VehicleCharacters3D';
 import { TrafficSignals3D } from './TrafficSignals3D';
+import GadogOneWayGate from './GadogOneWayGate';
 import CartoonInspectorPanel from './CartoonInspectorPanel';
 import ScenarioStrip from './ScenarioStrip';
 
@@ -107,41 +108,6 @@ function CorridorRoad({
       isAlternativeHighlighted={isAlternativeHighlighted}
       segmentSnapshots={segmentSnapshots}
     />
-  );
-}
-
-// Gerbang One-Way 3D bergaya kartunis di Simpang Gadog
-function GadogOneWayGate({ oneWay }) {
-  const gateRef = useRef();
-
-  useFrame((state) => {
-    if (!gateRef.current) return;
-    const t = state.clock.getElapsedTime();
-    gateRef.current.position.y = 1.65 + Math.sin(t * 2.5) * 0.06;
-  });
-
-  const gateColor =
-    oneWay.direction === 'UP'
-      ? '#10b981'
-      : oneWay.direction === 'DOWN'
-        ? '#ef4444'
-        : '#f59e0b';
-
-  const gadogGroundY = getTerrainHeight(-28.0, 2.0);
-
-  return (
-    <group position={[-28.0, gadogGroundY, 2.0]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
-        <ringGeometry args={[2.45, 2.8, 36]} />
-        <meshBasicMaterial color={gateColor} side={THREE.DoubleSide} transparent opacity={0.9} />
-      </mesh>
-      <group ref={gateRef}>
-        <mesh castShadow>
-          <octahedronGeometry args={[0.2, 0]} />
-          <meshToonMaterial color={gateColor} />
-        </mesh>
-      </group>
-    </group>
   );
 }
 
